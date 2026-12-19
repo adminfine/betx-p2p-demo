@@ -5,12 +5,9 @@ const admin = require('firebase-admin');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-
 const DEFAULT_DB_URL = 'https://betxp2p-default-rtdb.asia-southeast1.firebasedatabase.app';
 
-const allowedOrigins = (
-  process.env.ALLOWED_ORIGINS || 'https://adminfine.github.io'
-)
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'https://adminfine.github.io')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
@@ -19,9 +16,7 @@ app.use(helmet({ crossOriginResourcePolicy: false }));
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
+      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
       return callback(new Error('Not allowed by CORS'));
     },
   })
@@ -73,32 +68,19 @@ function requireAdminKey(req, res, next) {
 app.get('/health', async (_req, res) => {
   try {
     await db.ref('.info/connected').once('value');
-    return res.json({
-      ok: true,
-      service: 'betx-p2p-backend',
-      project: 'betxp2p',
-      dbUrl: process.env.FIREBASE_DB_URL || DEFAULT_DB_URL,
-    });
+    return res.json({ ok: true, service: 'betx-p2p-backend', mode: 'p2p-only' });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
 });
 
-// ---- User Wallet & Orders ----
 app.get('/api/wallet', requireUser, async (req, res) => {
   try {
     const ref = db.ref(`wallets/${req.user.uid}`);
     const snap = await ref.once('value');
     let wallet = snap.val();
     if (!wallet) {
-      wallet = {
-        inr: 0,
-        usdt: 0,
-        lockedUsdt: 0,
-        email: req.user.email || '',
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-      };
+      wallet = { inr: 0, usdt: 0, lockedUsdt: 0, email: req.user.email || '', createdAt: Date.now() };
       await ref.set(wallet);
     }
     return res.json({ ok: true, wallet });
@@ -142,7 +124,7 @@ app.post('/api/orders', requireUser, async (req, res) => {
       const curLocked = Number(w.lockedUsdt || 0);
 
       if (orderType === 'sell') {
-        if (curUsdt < usdt) return; // abort
+        if (curUsdt < usdt) return;
         return {
           ...w,
           usdt: Number((curUsdt - usdt).toFixed(4)),
@@ -251,163 +233,47 @@ app.post('/api/orders/:id/cancel', requireUser, async (req, res) => {
   }
 });
 
-// ---- BEP-20 USDT Deposits & Withdrawals ----
-app.get('/api/transfers', requireUser, async (req, res) => {
+app.get('/api/admin/orders', requireAdminKey, async (_req, res) => {
   try {
-    const [depSnap, wdSnap] = await Promise.all([
-      db.ref(`deposits/${req.user.uid}`).limitToLast(25).once('value'),
-      db.ref(`withdrawals/${req.user.uid}`).limitToLast(25).once('value'),
-    ]);
-    const deposits = Object.values(depSnap.val() || {}).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-    const withdrawals = Object.values(wdSnap.val() || {}).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-    return res.json({ ok: true, deposits, withdrawals });
+    const snap = await db.ref('adminQueue/orders').once('value');
+    const orders = Object.values(snap.val() || {}).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    return res.json({ ok: true, orders });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
 });
 
-app.post('/api/deposits', requireUser, async (req, res) => {
-  try {
-    const { amountUsdt, txHash } = req.body || {};
-    const amt = Number(amountUsdt);
-    const hash = String(txHash || '').trim();
-    if (!Number.isFinite(amt) || amt < 5) {
-      return res.status(400).json({ ok: false, error: 'Minimum deposit is 5 USDT (BEP-20)' });
-    }
-    if (!/^0x[a-fA-F0-9]{64}$/.test(hash)) {
-      return res.status(400).json({ ok: false, error: 'Enter a valid BEP-20 tx hash (0x + 64 hex chars)' });
-    }
-
-    const ref = db.ref(`deposits/${req.user.uid}`).push();
-    const record = {
-      id: ref.key,
-      uid: req.user.uid,
-      email: req.user.email || '',
-      network: 'BEP-20',
-      amountUsdt: Number(amt.toFixed(4)),
-      txHash: hash,
-      status: 'pending',
-      createdAt: Date.now(),
-    };
-    await ref.set(record);
-    await db.ref(`adminQueue/deposits/${record.id}`).set(record);
-    return res.status(201).json({ ok: true, deposit: record });
-  } catch (err) {
-    return res.status(500).json({ ok: false, error: err.message });
-  }
-});
-
-app.post('/api/withdrawals', requireUser, async (req, res) => {
-  try {
-    const { amountUsdt, address } = req.body || {};
-    const amt = Number(amountUsdt);
-    const addr = String(address || '').trim();
-    if (!Number.isFinite(amt) || amt < 10) {
-      return res.status(400).json({ ok: false, error: 'Minimum withdrawal is 10 USDT (BEP-20)' });
-    }
-    if (!/^0x[a-fA-F0-9]{40}$/.test(addr)) {
-      return res.status(400).json({ ok: false, error: 'Enter a valid BEP-20 wallet address' });
-    }
-
-    const walletRef = db.ref(`wallets/${req.user.uid}`);
-    const tx = await walletRef.transaction((current) => {
-      const w = current || { inr: 0, usdt: 0, lockedUsdt: 0 };
-      const curUsdt = Number(w.usdt || 0);
-      if (curUsdt < amt) return;
-      return {
-        ...w,
-        usdt: Number((curUsdt - amt).toFixed(4)),
-        lockedUsdt: Number((Number(w.lockedUsdt || 0) + amt).toFixed(4)),
-        updatedAt: Date.now(),
-      };
-    });
-    if (!tx.committed) {
-      return res.status(400).json({ ok: false, error: 'Insufficient USDT balance' });
-    }
-
-    const ref = db.ref(`withdrawals/${req.user.uid}`).push();
-    const record = {
-      id: ref.key,
-      uid: req.user.uid,
-      email: req.user.email || '',
-      network: 'BEP-20',
-      amountUsdt: Number(amt.toFixed(4)),
-      address: addr,
-      status: 'pending',
-      createdAt: Date.now(),
-    };
-    await ref.set(record);
-    await db.ref(`adminQueue/withdrawals/${record.id}`).set(record);
-    return res.status(201).json({ ok: true, withdrawal: record, wallet: tx.snapshot.val() });
-  } catch (err) {
-    return res.status(500).json({ ok: false, error: err.message });
-  }
-});
-
-// ---- Admin Review Endpoints (x-admin-key) ----
-app.get('/api/admin/queues', requireAdminKey, async (_req, res) => {
-  try {
-    const snap = await db.ref('adminQueue').once('value');
-    const q = snap.val() || {};
-    return res.json({
-      ok: true,
-      orders: Object.values(q.orders || {}),
-      deposits: Object.values(q.deposits || {}),
-      withdrawals: Object.values(q.withdrawals || {}),
-    });
-  } catch (err) {
-    return res.status(500).json({ ok: false, error: err.message });
-  }
-});
-
-app.post('/api/admin/deposits/:uid/:id/approve', requireAdminKey, async (req, res) => {
+app.post('/api/admin/orders/:uid/:id/release', requireAdminKey, async (req, res) => {
   try {
     const { uid, id } = req.params;
-    const depRef = db.ref(`deposits/${uid}/${id}`);
-    const snap = await depRef.once('value');
-    const dep = snap.val();
-    if (!dep || dep.status !== 'pending') return res.status(400).json({ ok: false, error: 'Invalid deposit' });
+    const ref = db.ref(`orders/${uid}/${id}`);
+    const snap = await ref.once('value');
+    const order = snap.val();
+    if (!order || ['completed', 'cancelled'].includes(order.status)) {
+      return res.status(400).json({ ok: false, error: 'Invalid order state' });
+    }
 
+    const amt = Number(order.usdtAmount || 0);
     await db.ref(`wallets/${uid}`).transaction((current) => {
       const w = current || { inr: 0, usdt: 0, lockedUsdt: 0 };
+      if (order.type === 'sell') {
+        return {
+          ...w,
+          lockedUsdt: Math.max(0, Number((Number(w.lockedUsdt || 0) - amt).toFixed(4))),
+          updatedAt: Date.now(),
+        };
+      }
       return {
         ...w,
-        usdt: Number((Number(w.usdt || 0) + Number(dep.amountUsdt || 0)).toFixed(4)),
+        usdt: Number((Number(w.usdt || 0) + amt).toFixed(4)),
         updatedAt: Date.now(),
       };
     });
-    await depRef.update({ status: 'approved', approvedAt: Date.now() });
-    await db.ref(`adminQueue/deposits/${id}`).update({ status: 'approved' });
-    return res.json({ ok: true });
-  } catch (err) {
-    return res.status(500).json({ ok: false, error: err.message });
-  }
-});
 
-app.post('/api/admin/withdrawals/:uid/:id/decide', requireAdminKey, async (req, res) => {
-  try {
-    const { uid, id } = req.params;
-    const approve = (req.body || {}).action === 'approve';
-    const wdRef = db.ref(`withdrawals/${uid}/${id}`);
-    const snap = await wdRef.once('value');
-    const wd = snap.val();
-    if (!wd || wd.status !== 'pending') return res.status(400).json({ ok: false, error: 'Invalid withdrawal' });
-
-    const amt = Number(wd.amountUsdt || 0);
-    await db.ref(`wallets/${uid}`).transaction((current) => {
-      const w = current || { inr: 0, usdt: 0, lockedUsdt: 0 };
-      const locked = Math.max(0, Number((Number(w.lockedUsdt || 0) - amt).toFixed(4)));
-      return {
-        ...w,
-        lockedUsdt: locked,
-        usdt: approve ? Number(w.usdt || 0) : Number((Number(w.usdt || 0) + amt).toFixed(4)),
-        updatedAt: Date.now(),
-      };
-    });
-    const status = approve ? 'completed' : 'rejected';
-    await wdRef.update({ status, decidedAt: Date.now() });
-    await db.ref(`adminQueue/withdrawals/${id}`).update({ status });
-    return res.json({ ok: true, status });
+    const patch = { status: 'completed', completedAt: Date.now() };
+    await ref.update(patch);
+    await db.ref(`adminQueue/orders/${id}`).update(patch);
+    return res.json({ ok: true, id, status: 'completed' });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
@@ -421,5 +287,5 @@ app.use((err, _req, res, _next) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`betxp2p server listening on port ${PORT}`);
+  console.log(`betxp2p P2P-only server listening on port ${PORT}`);
 });
