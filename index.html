@@ -3,67 +3,107 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>BetX P2P — Instant Buy</title>
+  <title>BetX P2P — INR/INR Trading</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
   <style>
-    html, body { background: #0d1520; color: #fff; font-family: system-ui, -apple-system, sans-serif; }
+    html, body { background: #0b0e11; color: #eaecef; font-family: system-ui, -apple-system, sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
-<body class="min-h-screen bg-[#0d1520] text-white p-4">
-  <div class="max-w-md mx-auto space-y-4">
+<body class="min-h-screen bg-[#0b0e11] text-[#eaecef] pb-10">
+  <div class="max-w-md mx-auto">
 
-    <!-- Header -->
-    <header class="flex items-center justify-between bg-[#16202c] border border-[#243447] rounded-2xl px-4 py-3">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-[#181a20] border-b border-[#2b3139] px-4 py-3 flex items-center justify-between gap-2">
       <div>
-        <div class="text-lg font-black italic">BetX <span class="text-amber-400">P2P</span></div>
-        <div id="user-email-label" class="text-[11px] text-slate-400">Not signed in</div>
+        <div class="text-lg font-black tracking-tight text-[#fcd535]">BetX <span class="text-white">P2P</span></div>
+        <div class="text-[10px] text-[#848e9c]">INR → INR · Buy 0% Fee · Sell 3% Fee</div>
       </div>
       <div class="flex items-center gap-2">
-        <span id="p2p-bal-pill" class="px-3 py-1 rounded-full bg-[#0d1520] border border-[#00e701] text-xs font-extrabold text-[#00e701] tabular-nums">₹0.00</span>
-        <button id="auth-btn" type="button" onclick="toggleAuth()" class="px-3 py-1.5 rounded-xl bg-[#1677ff] text-xs font-extrabold">Sign In</button>
+        <span id="p2p-bal-pill" class="px-2.5 py-1 rounded-full bg-[#0b0e11] border border-[#0ecb81] text-xs font-extrabold text-[#0ecb81] tabular-nums">₹1,000.00</span>
+        <a href="https://adminfine.github.io/Betx/" class="px-2.5 py-1.5 rounded-lg bg-[#2b3139] text-[11px] font-bold text-white hover:bg-[#363c45]">Games ↗</a>
       </div>
     </header>
 
-    <!-- Instant Buy Card -->
-    <section class="bg-[#16202c] border border-[#243447] rounded-2xl p-4 space-y-3">
-      <div class="flex items-center bg-[#0d1520] border border-[#243447] rounded-xl px-3 py-2.5">
-        <input id="buy-inr" type="number" min="500" max="50000" value="1000" oninput="updateReceive()" class="flex-1 bg-transparent text-lg font-black text-white outline-none tabular-nums" />
-        <span class="px-2.5 py-1 rounded-lg bg-[#1c2a3a] text-xs font-bold text-slate-300">INR</span>
+    <!-- Quick P2P ↔ Game Transfer Strip -->
+    <section class="mx-4 mt-3 bg-[#181a20] border border-[#2b3139] rounded-xl p-3 space-y-2">
+      <div class="flex items-center justify-between text-[11px] font-bold text-[#848e9c]">
+        <span>Quick Wallet Transfer</span>
+        <span>Game: <strong id="game-bal-label" class="text-white tabular-nums">₹0.00</strong></span>
       </div>
-      <div class="grid grid-cols-3 gap-2">
-        <button type="button" onclick="setBuyAmt(500)" class="py-2 rounded-xl bg-[#0d1520] border border-[#243447] text-xs font-bold">₹500</button>
-        <button type="button" onclick="setBuyAmt(1000)" class="py-2 rounded-xl bg-[#0d1520] border border-amber-400 text-xs font-bold text-amber-300">₹1000</button>
-        <button type="button" onclick="setBuyAmt(5000)" class="py-2 rounded-xl bg-[#0d1520] border border-[#243447] text-xs font-bold">₹5000</button>
+      <div class="flex items-center gap-2">
+        <input id="transfer-amt" type="number" min="1" value="100" class="w-24 px-2.5 py-1.5 rounded-lg bg-[#0b0e11] border border-[#2b3139] text-xs font-bold text-white tabular-nums" />
+        <button type="button" onclick="transferP2PToGame()" class="flex-1 py-1.5 rounded-lg bg-[#0ecb81] text-[#0b0e11] text-[11px] font-extrabold">P2P → Game</button>
+        <button type="button" onclick="transferGameToP2P()" class="flex-1 py-1.5 rounded-lg bg-[#fcd535] text-[#0b0e11] text-[11px] font-extrabold">Game → P2P</button>
       </div>
-      <div class="flex justify-between text-xs text-slate-400">
-        <span>Limit ₹500.00 - ₹50,000.00</span>
-        <span>You Receive <strong id="receive-usdt" class="text-white">9.39 USDT</strong></span>
-      </div>
-      <button type="button" onclick="handleInstantBuy()" class="w-full py-3 rounded-xl bg-amber-400 text-black font-black text-sm">Instant Buy</button>
-      <div id="p2p-sync-status" class="text-[11px] font-semibold text-amber-300">Log in to sync your P2P wallet.</div>
+      <div id="transfer-msg" class="hidden text-[11px] font-semibold text-[#0ecb81]"></div>
     </section>
+
+    <!-- Buy / Sell Tabs -->
+    <div class="px-4 mt-4 flex items-center justify-between">
+      <div class="flex items-center gap-4">
+        <button id="tab-buy" type="button" onclick="switchSide('buy')" class="pb-1.5 text-base font-black text-[#0ecb81] border-b-2 border-[#0ecb81]">Buy (0% Fee)</button>
+        <button id="tab-sell" type="button" onclick="switchSide('sell')" class="pb-1.5 text-base font-black text-[#848e9c] border-b-2 border-transparent">Sell (3% Fee)</button>
+      </div>
+      <span class="px-2 py-1 rounded bg-[#2b3139] text-[11px] font-bold text-[#fcd535]">INR / INR</span>
+    </div>
+
+    <!-- Payment Filter Pills -->
+    <div class="px-4 mt-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
+      <button type="button" onclick="setPayFilter('ALL')" class="pay-pill px-3 py-1 rounded-lg bg-[#2b3139] text-white text-[11px] font-bold whitespace-nowrap" data-pay="ALL">All Payments</button>
+      <button type="button" onclick="setPayFilter('UPI')" class="pay-pill px-3 py-1 rounded-lg bg-[#181a20] border border-[#2b3139] text-[#848e9c] text-[11px] font-bold whitespace-nowrap" data-pay="UPI">UPI</button>
+      <button type="button" onclick="setPayFilter('IMPS')" class="pay-pill px-3 py-1 rounded-lg bg-[#181a20] border border-[#2b3139] text-[#848e9c] text-[11px] font-bold whitespace-nowrap" data-pay="IMPS">IMPS</button>
+      <button type="button" onclick="setPayFilter('PhonePe')" class="pay-pill px-3 py-1 rounded-lg bg-[#181a20] border border-[#2b3139] text-[#848e9c] text-[11px] font-bold whitespace-nowrap" data-pay="PhonePe">PhonePe</button>
+    </div>
+
+    <!-- Merchant Ads List -->
+    <main id="ads-list" class="px-4 mt-3 space-y-2.5"></main>
 
     <!-- Order History -->
-    <section class="bg-[#16202c] border border-[#243447] rounded-2xl p-4 space-y-3">
+    <section class="mx-4 mt-5 bg-[#181a20] border border-[#2b3139] rounded-xl p-3 space-y-2">
       <div class="flex items-center justify-between">
-        <h2 class="text-sm font-extrabold">Order History</h2>
-        <button type="button" onclick="refreshOrders()" class="px-3 py-1 rounded-lg bg-[#0d1520] border border-[#243447] text-[11px] font-bold">Refresh</button>
+        <h2 class="text-xs font-extrabold text-white">Recent INR P2P Orders</h2>
+        <button type="button" onclick="renderOrders()" class="text-[11px] font-bold text-[#fcd535]">Refresh</button>
       </div>
-      <div id="order-history-box" class="text-xs text-slate-400 bg-[#0d1520] border border-[#243447] rounded-xl p-3">Log in to view your orders.</div>
+      <div id="order-history-box" class="text-xs text-[#848e9c]">No orders yet.</div>
     </section>
+  </div>
 
+  <!-- Order Modal -->
+  <div id="trade-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-md bg-[#181a20] border-t sm:border border-[#2b3139] rounded-t-2xl sm:rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <div id="modal-title" class="text-sm font-black text-white">Buy INR</div>
+          <div id="modal-merchant" class="text-[11px] text-[#848e9c]">Merchant · 0% Fee</div>
+        </div>
+        <button type="button" onclick="closeTradeModal()" class="text-[#848e9c] text-2xl leading-none">&times;</button>
+      </div>
+      <div class="space-y-1">
+        <label class="text-[11px] text-[#848e9c] font-bold">Amount (INR)</label>
+        <input id="modal-inr" type="number" oninput="updateModalCalc()" class="w-full px-3 py-2.5 rounded-xl bg-[#0b0e11] border border-[#2b3139] text-sm font-black text-white tabular-nums" />
+      </div>
+      <div class="bg-[#0b0e11] border border-[#2b3139] rounded-xl p-2.5 space-y-1 text-xs">
+        <div class="flex justify-between">
+          <span class="text-[#848e9c]">Platform Fee</span>
+          <strong id="modal-fee" class="text-[#0ecb81] tabular-nums">₹0.00 (0%)</strong>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-[#848e9c]">Net Settlement</span>
+          <strong id="modal-net" class="text-[#fcd535] tabular-nums">₹0.00</strong>
+        </div>
+      </div>
+      <button id="modal-submit-btn" type="button" onclick="confirmTrade()" class="w-full py-3 rounded-xl bg-[#0ecb81] text-[#0b0e11] text-sm font-black">Confirm Buy (0% Fee)</button>
+    </div>
   </div>
 
   <script>
-    const RENDER_API_BASE = 'https://betx-p2p-demo.onrender.com'; // No trailing slash
-    const USDT_RATE = 106.5;
-
-    const firebaseConfig = {
+    const FIREBASE_CONFIG = {
       apiKey: "AIzaSyCIAEynhVdsCyQnQ8tCY47ycNJ9y8q5c1I",
       authDomain: "betxp2p.firebaseapp.com",
       databaseURL: "https://betxp2p-default-rtdb.asia-southeast1.firebasedatabase.app",
@@ -73,109 +113,247 @@
       appId: "1:80433414501:web:d49860e9a7c873b7e1e18c"
     };
 
-    firebase.initializeApp(firebaseConfig);
-    const auth = firebase.auth();
-    const db = firebase.database();
+    try {
+      firebase.initializeApp(FIREBASE_CONFIG);
+      var rtdb = firebase.database();
+    } catch (e) {
+      var rtdb = null;
+    }
 
-    let currentUser = null;
-    let walletBalance = 0;
+    const P2P_BAL_KEY = 'betx_p2p_balance';
+    const GAME_BAL_KEY = 'betx_state_guest';
+    const ORDERS_KEY = 'betx_p2p_orders';
+    const SELL_FEE_RATE = 0.03; // 3% seller fee; 0% buyer fee
+
+    const ADS = [
+      { id: 'ad1', side: 'buy', merchant: 'FastINR_Desk', orders: 412, rate: 99.4, available: '₹2,50,000', min: 500, max: 50000, pays: ['UPI', 'IMPS'] },
+      { id: 'ad2', side: 'buy', merchant: 'TrustUPI_Pro', orders: 1280, rate: 98.9, available: '₹8,00,000', min: 1000, max: 100000, pays: ['UPI', 'PhonePe'] },
+      { id: 'ad3', side: 'sell', merchant: 'QuickExitINR', orders: 890, rate: 99.2, available: '₹4,20,000', min: 500, max: 80000, pays: ['UPI', 'IMPS'] },
+      { id: 'ad4', side: 'sell', merchant: 'PrimePayIN', orders: 540, rate: 98.5, available: '₹3,10,000', min: 1000, max: 50000, pays: ['PhonePe', 'UPI'] }
+    ];
+
+    let activeSide = 'buy';
+    let payFilter = 'ALL';
+    let selectedAd = null;
 
     function fmtINR(n) {
       return '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
-    function setBuyAmt(v) {
-      document.getElementById('buy-inr').value = v;
-      updateReceive();
+    function getP2PBal() {
+      const v = Number(localStorage.getItem(P2P_BAL_KEY));
+      if (Number.isFinite(v) && v >= 0) return v;
+      localStorage.setItem(P2P_BAL_KEY, '1000');
+      return 1000;
     }
 
-    function updateReceive() {
-      const inr = Number(document.getElementById('buy-inr').value || 0);
-      document.getElementById('receive-usdt').textContent = (inr > 0 ? (inr / USDT_RATE) : 0).toFixed(2) + ' USDT';
+    function setP2PBal(v) {
+      const next = Math.max(0, Number(v || 0));
+      localStorage.setItem(P2P_BAL_KEY, next.toFixed(2));
+      document.getElementById('p2p-bal-pill').textContent = fmtINR(next);
+      if (rtdb) rtdb.ref('betx/sharedP2PBalance').set(Number(next.toFixed(2))).catch(() => {});
     }
 
-    async function syncP2PWallet(firebaseUser) {
-      const statusEl = document.getElementById('p2p-sync-status');
-      if (!firebaseUser) {
-        if (statusEl) statusEl.textContent = 'Log in to sync your P2P wallet.';
-        return null;
+    function getGameBal() {
+      try {
+        const s = JSON.parse(localStorage.getItem(GAME_BAL_KEY) || '{}');
+        return Number(s.balance || 0);
+      } catch (e) {
+        return 0;
       }
+    }
 
-      const idToken = await firebaseUser.getIdToken();
-      const idemKey = `sync_${firebaseUser.uid}_${Math.floor(Date.now() / 15000)}`;
+    function setGameBal(v) {
+      const next = Math.max(0, Number(v || 0));
+      try {
+        const s = JSON.parse(localStorage.getItem(GAME_BAL_KEY) || '{}');
+        s.balance = Number(next.toFixed(2));
+        localStorage.setItem(GAME_BAL_KEY, JSON.stringify(s));
+      } catch (e) {}
+      document.getElementById('game-bal-label').textContent = fmtINR(next);
+    }
 
-      const res = await fetch(`${RENDER_API_BASE}/api/p2p/sync`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-          'Idempotency-Key': idemKey,
-        },
-        body: JSON.stringify({ client: 'betx-p2p' }),
+    function showMsg(text, ok) {
+      const el = document.getElementById('transfer-msg');
+      el.textContent = text;
+      el.className = 'text-[11px] font-semibold ' + (ok ? 'text-[#0ecb81]' : 'text-[#f6465d]');
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function transferP2PToGame() {
+      const amt = Number(document.getElementById('transfer-amt').value || 0);
+      const p2p = getP2PBal();
+      if (!amt || amt <= 0) return showMsg('Enter a valid amount.', false);
+      if (amt > p2p) return showMsg('Insufficient P2P balance.', false);
+      setP2PBal(p2p - amt);
+      setGameBal(getGameBal() + amt);
+      showMsg('Transferred ' + fmtINR(amt) + ' (P2P → Game).', true);
+    }
+
+    function transferGameToP2P() {
+      const amt = Number(document.getElementById('transfer-amt').value || 0);
+      const game = getGameBal();
+      if (!amt || amt <= 0) return showMsg('Enter a valid amount.', false);
+      if (amt > game) return showMsg('Insufficient Game balance.', false);
+      setGameBal(game - amt);
+      setP2PBal(getP2PBal() + amt);
+      showMsg('Transferred ' + fmtINR(amt) + ' (Game → P2P).', true);
+    }
+
+    function switchSide(side) {
+      activeSide = side;
+      document.getElementById('tab-buy').className = side === 'buy'
+        ? 'pb-1.5 text-base font-black text-[#0ecb81] border-b-2 border-[#0ecb81]'
+        : 'pb-1.5 text-base font-black text-[#848e9c] border-b-2 border-transparent';
+      document.getElementById('tab-sell').className = side === 'sell'
+        ? 'pb-1.5 text-base font-black text-[#f6465d] border-b-2 border-[#f6465d]'
+        : 'pb-1.5 text-base font-black text-[#848e9c] border-b-2 border-transparent';
+      renderAds();
+    }
+
+    function setPayFilter(p) {
+      payFilter = p;
+      document.querySelectorAll('.pay-pill').forEach((btn) => {
+        const active = btn.getAttribute('data-pay') === p;
+        btn.className = active
+          ? 'pay-pill px-3 py-1 rounded-lg bg-[#2b3139] text-white text-[11px] font-bold whitespace-nowrap'
+          : 'pay-pill px-3 py-1 rounded-lg bg-[#181a20] border border-[#2b3139] text-[#848e9c] text-[11px] font-bold whitespace-nowrap';
       });
-
-      if (!res.ok) {
-        const msg = `Request failed (${res.status})`;
-        if (statusEl) statusEl.textContent = `Signed in, sync pending: ${msg}`;
-        throw new Error(msg);
-      }
-
-      const data = await res.json();
-      walletBalance = Number((data.wallet && data.wallet.balance) || 0);
-      document.getElementById('p2p-bal-pill').textContent = fmtINR(walletBalance);
-      if (statusEl) statusEl.textContent = 'Synced with BetX wallet';
-      return data.wallet;
+      renderAds();
     }
 
-    async function toggleAuth() {
-      if (currentUser) {
-        await auth.signOut();
+    function renderAds() {
+      const box = document.getElementById('ads-list');
+      const filtered = ADS.filter((a) => a.side === activeSide && (payFilter === 'ALL' || a.pays.includes(payFilter)));
+      const isBuy = activeSide === 'buy';
+      const btnCls = isBuy ? 'bg-[#0ecb81] text-[#0b0e11]' : 'bg-[#f6465d] text-white';
+      const feeTag = isBuy ? '0% Fee' : '3% Seller Fee';
+
+      box.innerHTML = filtered.map((a) => `
+        <div class="bg-[#181a20] border border-[#2b3139] rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <div class="w-6 h-6 rounded-full bg-[#fcd535] text-[#0b0e11] text-[10px] font-black flex items-center justify-center">${a.merchant[0]}</div>
+              <span class="text-xs font-extrabold text-white">${a.merchant}</span>
+            </div>
+            <span class="text-[10px] text-[#848e9c]">${a.orders} orders · ${a.rate}%</span>
+          </div>
+          <div class="flex items-end justify-between">
+            <div class="space-y-1">
+              <div class="text-lg font-black text-white tabular-nums">1:1 INR <span class="text-xs font-bold ${isBuy ? 'text-[#0ecb81]' : 'text-[#f6465d]'}">(${feeTag})</span></div>
+              <div class="text-[10px] text-[#848e9c]">Available <span class="text-white font-semibold">${a.available}</span></div>
+              <div class="text-[10px] text-[#848e9c]">Limit ₹${a.min.toLocaleString('en-IN')} - ₹${a.max.toLocaleString('en-IN')}</div>
+              <div class="flex gap-1.5 pt-0.5">
+                ${a.pays.map((p) => `<span class="px-1.5 py-0.5 rounded bg-[#2b3139] text-[10px] font-bold text-[#fcd535]">${p}</span>`).join('')}
+              </div>
+            </div>
+            <button type="button" onclick="openTradeModal('${a.id}')" class="px-4 py-2 rounded-lg text-xs font-black ${btnCls}">${isBuy ? 'Buy INR' : 'Sell INR'}</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openTradeModal(id) {
+      selectedAd = ADS.find((a) => a.id === id);
+      if (!selectedAd) return;
+      const isBuy = selectedAd.side === 'buy';
+      const q = new URLSearchParams(window.location.search);
+      const preAmt = Number(q.get('amount') || 0);
+      document.getElementById('modal-title').textContent = isBuy ? 'Buy INR (No Fee)' : 'Sell INR (3% Fee)';
+      document.getElementById('modal-merchant').textContent = `${selectedAd.merchant} · ${isBuy ? '0% Fee' : '3% Seller Fee'}`;
+      document.getElementById('modal-inr').value = preAmt >= selectedAd.min && preAmt <= selectedAd.max ? preAmt : selectedAd.min;
+      const btn = document.getElementById('modal-submit-btn');
+      btn.textContent = isBuy ? 'Confirm Buy (0% Fee)' : 'Confirm Sell (3% Fee)';
+      btn.className = 'w-full py-3 rounded-xl text-sm font-black ' + (isBuy ? 'bg-[#0ecb81] text-[#0b0e11]' : 'bg-[#f6465d] text-white');
+      updateModalCalc();
+      document.getElementById('trade-modal').classList.remove('hidden');
+    }
+
+    function closeTradeModal() {
+      document.getElementById('trade-modal').classList.add('hidden');
+    }
+
+    function updateModalCalc() {
+      if (!selectedAd) return;
+      const inr = Math.max(0, Number(document.getElementById('modal-inr').value || 0));
+      const isBuy = selectedAd.side === 'buy';
+      const fee = isBuy ? 0 : Number((inr * SELL_FEE_RATE).toFixed(2));
+      const net = isBuy ? inr : Math.max(0, Number((inr - fee).toFixed(2)));
+      document.getElementById('modal-fee').textContent = `${fmtINR(fee)} (${isBuy ? '0%' : '3%'})`;
+      document.getElementById('modal-fee').className = 'tabular-nums ' + (isBuy ? 'text-[#0ecb81]' : 'text-[#f6465d]');
+      document.getElementById('modal-net').textContent = fmtINR(net);
+    }
+
+    function confirmTrade() {
+      if (!selectedAd) return;
+      const inr = Number(document.getElementById('modal-inr').value || 0);
+      if (inr < selectedAd.min || inr > selectedAd.max) {
+        alert(`Amount must be between ₹${selectedAd.min} and ₹${selectedAd.max}.`);
         return;
       }
-      const provider = new firebase.auth.GoogleAuthProvider();
-      await auth.signInWithPopup(provider);
+      const isBuy = selectedAd.side === 'buy';
+      const fee = isBuy ? 0 : Number((inr * SELL_FEE_RATE).toFixed(2));
+      const net = isBuy ? inr : Math.max(0, Number((inr - fee).toFixed(2)));
+
+      if (!isBuy && inr > getP2PBal()) {
+        alert('Insufficient P2P balance to sell.');
+        return;
+      }
+
+      const orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
+      const order = {
+        id: 'ORD-' + Date.now().toString().slice(-6),
+        side: isBuy ? 'BUY' : 'SELL',
+        merchant: selectedAd.merchant,
+        inr,
+        fee,
+        net,
+        status: 'Completed',
+        ts: Date.now()
+      };
+      orders.unshift(order);
+      localStorage.setItem(ORDERS_KEY, JSON.stringify(orders.slice(0, 30)));
+
+      if (isBuy) setP2PBal(getP2PBal() + net);
+      else setP2PBal(getP2PBal() - inr);
+
+      if (rtdb) rtdb.ref('betx/p2pOrders/' + order.id).set(order).catch(() => {});
+
+      closeTradeModal();
+      renderOrders();
+      showMsg(`${order.side} ${fmtINR(inr)} done · Fee ${fmtINR(fee)} · Net ${fmtINR(net)}`, true);
     }
 
-    async function refreshOrders() {
+    function renderOrders() {
       const box = document.getElementById('order-history-box');
-      if (!currentUser) {
-        box.textContent = 'Log in to view your orders.';
+      const orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
+      if (!orders.length) {
+        box.textContent = 'No orders yet.';
         return;
       }
-      const snap = await db.ref(`orders/${currentUser.uid}`).once('value');
-      const data = snap.val();
-      if (!data) {
-        box.textContent = 'No P2P orders yet.';
-        return;
-      }
-      box.innerHTML = Object.keys(data).reverse().map((id) => {
-        const o = data[id] || {};
-        return `<div class="py-2 border-b border-[#243447] last:border-0 flex justify-between">
-          <span class="font-bold text-white">${o.type || 'Order'} · ${fmtINR(o.amountINR || 0)}</span>
-          <span class="text-amber-300 font-bold">${o.status || 'Pending'}</span>
-        </div>`;
-      }).join('');
+      box.innerHTML = orders.map((o) => `
+        <div class="py-2 border-b border-[#2b3139] last:border-0 flex items-center justify-between">
+          <div>
+            <div class="font-bold text-white">${o.side} ${fmtINR(o.inr)} · ${o.merchant}</div>
+            <div class="text-[10px] text-[#848e9c]">${o.id} · Fee ${fmtINR(o.fee || 0)} · Net ${fmtINR(o.net || o.inr)}</div>
+          </div>
+          <span class="text-[10px] font-extrabold text-[#0ecb81]">${o.status}</span>
+        </div>
+      `).join('');
     }
 
-    function handleInstantBuy() {
-      if (!currentUser) return toggleAuth();
-      const inr = Number(document.getElementById('buy-inr').value || 0);
-      if (inr < 500 || inr > 50000) return alert('Amount must be between ₹500 and ₹50,000.');
-      syncP2PWallet(currentUser).catch((err) => alert(err.message));
-    }
-
-    auth.onAuthStateChanged((user) => {
-      currentUser = user;
-      document.getElementById('user-email-label').textContent = user ? (user.email || user.uid) : 'Not signed in';
-      document.getElementById('auth-btn').textContent = user ? 'Sign Out' : 'Sign In';
-      if (user) {
-        syncP2PWallet(user).catch((err) => console.error(err));
-        refreshOrders().catch((err) => console.error(err));
-      } else {
-        walletBalance = 0;
-        document.getElementById('p2p-bal-pill').textContent = fmtINR(0);
-        syncP2PWallet(null);
-        refreshOrders();
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('p2p-bal-pill').textContent = fmtINR(getP2PBal());
+      document.getElementById('game-bal-label').textContent = fmtINR(getGameBal());
+      renderAds();
+      renderOrders();
+      const q = new URLSearchParams(window.location.search);
+      const sideParam = q.get('side');
+      if (sideParam === 'sell') switchSide('sell');
+      if (sideParam === 'buy' || sideParam === 'sell') {
+        const firstAd = ADS.find((a) => a.side === sideParam);
+        if (firstAd && q.get('amount')) openTradeModal(firstAd.id);
       }
     });
   </script>
