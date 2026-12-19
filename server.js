@@ -33,8 +33,7 @@ async function requireUser(req, res, next) {
     const authHeader = req.header('Authorization') || '';
     const match = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!match) return res.status(401).json({ error: 'Missing Bearer token' });
-    const decoded = await admin.auth().verifyIdToken(match[1]);
-    req.user = decoded;
+    req.user = await admin.auth().verifyIdToken(match[1]);
     return next();
   } catch (err) {
     return res.status(401).json({ error: 'Invalid Firebase ID token' });
@@ -81,9 +80,7 @@ app.post('/api/p2p/transfer', requireUser, async (req, res) => {
     const amount = Number(req.body && req.body.amount);
 
     if (!idemKey) return res.status(400).json({ error: 'Missing Idempotency-Key' });
-    if (!Number.isFinite(amount) || amount <= 0) {
-      return res.status(400).json({ error: 'Invalid amount' });
-    }
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'Invalid amount' });
     if (direction !== 'p2p_to_game' && direction !== 'game_to_p2p') {
       return res.status(400).json({ error: 'Invalid direction' });
     }
@@ -105,29 +102,17 @@ app.post('/api/p2p/transfer', requireUser, async (req, res) => {
           failedReason = 'Insufficient P2P balance';
           return;
         }
-        return {
-          ...base,
-          balance: Number((bal - amount).toFixed(2)),
-          locked: Number((locked + amount).toFixed(2)),
-          updatedAt: Date.now(),
-        };
+        return { ...base, balance: Number((bal - amount).toFixed(2)), locked: Number((locked + amount).toFixed(2)), updatedAt: Date.now() };
       }
 
       if (locked < amount) {
         failedReason = 'Insufficient game/locked balance';
         return;
       }
-      return {
-        ...base,
-        balance: Number((bal + amount).toFixed(2)),
-        locked: Number((locked - amount).toFixed(2)),
-        updatedAt: Date.now(),
-      };
+      return { ...base, balance: Number((bal + amount).toFixed(2)), locked: Number((locked - amount).toFixed(2)), updatedAt: Date.now() };
     });
 
-    if (!txResult.committed) {
-      return res.status(409).json({ error: failedReason || 'Transaction aborted' });
-    }
+    if (!txResult.committed) return res.status(409).json({ error: failedReason || 'Transaction aborted' });
 
     const payload = { ok: true, uid, direction, amount, wallet: txResult.snapshot.val() };
     await idemRef.set(payload);
