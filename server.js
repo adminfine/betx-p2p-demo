@@ -52,9 +52,7 @@ const db = admin.database();
 async function requireUser(req, res, next) {
   const authHeader = req.header('Authorization') || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
-  if (!token) {
-    return res.status(401).json({ ok: false, error: 'Missing auth token' });
-  }
+  if (!token) return res.status(401).json({ ok: false, error: 'Missing auth token' });
   try {
     req.user = await admin.auth().verifyIdToken(token);
     return next();
@@ -86,27 +84,7 @@ app.get('/health', async (_req, res) => {
   }
 });
 
-app.get('/api/admin/status', requireAdminKey, async (_req, res) => {
-  try {
-    const [walletsSnap, ordersSnap] = await Promise.all([
-      db.ref('wallets').once('value'),
-      db.ref('orders').once('value'),
-    ]);
-    const walletsCount = walletsSnap.exists() ? Object.keys(walletsSnap.val()).length : 0;
-    let ordersCount = 0;
-    if (ordersSnap.exists()) {
-      for (const userOrders of Object.values(ordersSnap.val())) {
-        if (userOrders && typeof userOrders === 'object') {
-          ordersCount += Object.keys(userOrders).length;
-        }
-      }
-    }
-    return res.json({ ok: true, walletsCount, ordersCount });
-  } catch (err) {
-    return res.status(500).json({ ok: false, error: err.message });
-  }
-});
-
+// ---- User Wallet & Orders ----
 app.get('/api/wallet', requireUser, async (req, res) => {
   try {
     const ref = db.ref(`wallets/${req.user.uid}`);
@@ -116,6 +94,7 @@ app.get('/api/wallet', requireUser, async (req, res) => {
       wallet = {
         inr: 0,
         usdt: 0,
+        lockedUsdt: 0,
         email: req.user.email || '',
         createdAt: Date.now(),
         updatedAt: Date.now(),
@@ -131,8 +110,7 @@ app.get('/api/wallet', requireUser, async (req, res) => {
 app.get('/api/orders', requireUser, async (req, res) => {
   try {
     const snap = await db.ref(`orders/${req.user.uid}`).limitToLast(50).once('value');
-    const raw = snap.val() || {};
-    const orders = Object.values(raw)
+    const orders = Object.values(snap.val() || {})
       .filter((o) => o && typeof o === 'object')
       .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     return res.json({ ok: true, orders });
@@ -153,42 +131,26 @@ app.post('/api/orders', requireUser, async (req, res) => {
     if (!Number.isFinite(inr) || inr < 500 || inr > 50000) {
       return res.status(400).json({ ok: false, error: 'INR amount must be between 500 and 50000' });
     }
-    if (!Number.isFinite(usdt) || usdt <= 0) {
-      return res.status(400).json({ ok: false, error: 'Invalid USDT amount' });
-    }
-    if (!Number.isFinite(unitRate) || unitRate <= 0) {
-      return res.status(400).json({ ok: false, error: 'Invalid rate' });
+    if (!Number.isFinite(usdt) || usdt <= 0 || !Number.isFinite(unitRate) || unitRate <= 0) {
+      return res.status(400).json({ ok: false, error: 'Invalid order values' });
     }
 
     const walletRef = db.ref(`wallets/${req.user.uid}`);
     const txResult = await walletRef.transaction((current) => {
-      const w = current || {
-        inr: 0,
-        usdt: 0,
-        email: req.user.email || '',
-        createdAt: Date.now(),
-      };
-      const curInr = Number(w.inr || 0);
+      const w = current || { inr: 0, usdt: 0, lockedUsdt: 0, email: req.user.email || '', createdAt: Date.now() };
       const curUsdt = Number(w.usdt || 0);
+      const curLocked = Number(w.lockedUsdt || 0);
 
       if (orderType === 'sell') {
-        if (curUsdt < usdt) {
-          return; // abort: insufficient USDT balance
-        }
+        if (curUsdt < usdt) return; // abort
         return {
           ...w,
           usdt: Number((curUsdt - usdt).toFixed(4)),
+          lockedUsdt: Number((curLocked + usdt).toFixed(4)),
           updatedAt: Date.now(),
         };
       }
-
-      return {
-        ...w,
-        inr: curInr,
-        usdt: curUsdt,
-        email: req.user.email || w.email || '',
-        updatedAt: Date.now(),
-      };
+      return { ...w, email: req.user.email || w.email || '', updatedAt: Date.now() };
     });
 
     if (orderType === 'sell' && !txResult.committed) {
@@ -199,17 +161,58 @@ app.post('/api/orders', requireUser, async (req, res) => {
     const order = {
       id: orderRef.key,
       uid: req.user.uid,
+      email: req.user.email || '',
       type: orderType,
       mode: orderMode,
       inrAmount: Number(inr.toFixed(2)),
       usdtAmount: Number(usdt.toFixed(4)),
       rate: Number(unitRate.toFixed(2)),
-      status: 'pending',
+      status: 'payment_pending',
       createdAt: Date.now(),
     };
     await orderRef.set(order);
+    await db.ref(`adminQueue/orders/${order.id}`).set(order);
 
     return res.status(201).json({ ok: true, order, wallet: txResult.snapshot.val() });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/orders/:id/paid', requireUser, async (req, res) => {
+  try {
+    const orderId = String(req.params.id || '').trim();
+    const ref = db.ref(`orders/${req.user.uid}/${orderId}`);
+    const snap = await ref.once('value');
+    const order = snap.val();
+    if (!order) return res.status(404).json({ ok: false, error: 'Order not found' });
+    if (order.status !== 'payment_pending') {
+      return res.status(400).json({ ok: false, error: 'Order cannot be marked paid' });
+    }
+    const patch = { status: 'paid_marked', paidAt: Date.now() };
+    await ref.update(patch);
+    await db.ref(`adminQueue/orders/${orderId}`).update(patch);
+    return res.json({ ok: true, id: orderId, status: 'paid_marked' });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/orders/:id/dispute', requireUser, async (req, res) => {
+  try {
+    const orderId = String(req.params.id || '').trim();
+    const reason = String((req.body || {}).reason || 'Payment dispute').slice(0, 240);
+    const ref = db.ref(`orders/${req.user.uid}/${orderId}`);
+    const snap = await ref.once('value');
+    const order = snap.val();
+    if (!order) return res.status(404).json({ ok: false, error: 'Order not found' });
+    if (!['payment_pending', 'paid_marked'].includes(order.status)) {
+      return res.status(400).json({ ok: false, error: 'Order cannot be disputed' });
+    }
+    const patch = { status: 'disputed', disputeReason: reason, disputedAt: Date.now() };
+    await ref.update(patch);
+    await db.ref(`adminQueue/orders/${orderId}`).update(patch);
+    return res.json({ ok: true, id: orderId, status: 'disputed' });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
@@ -218,29 +221,193 @@ app.post('/api/orders', requireUser, async (req, res) => {
 app.post('/api/orders/:id/cancel', requireUser, async (req, res) => {
   try {
     const orderId = String(req.params.id || '').trim();
-    if (!orderId) return res.status(400).json({ ok: false, error: 'Missing order id' });
-
-    const orderRef = db.ref(`orders/${req.user.uid}/${orderId}`);
-    const snap = await orderRef.once('value');
+    const ref = db.ref(`orders/${req.user.uid}/${orderId}`);
+    const snap = await ref.once('value');
     const order = snap.val();
     if (!order) return res.status(404).json({ ok: false, error: 'Order not found' });
-    if (order.status !== 'pending') {
+    if (order.status !== 'payment_pending') {
       return res.status(400).json({ ok: false, error: 'Only pending orders can be cancelled' });
     }
 
     if (order.type === 'sell') {
       await db.ref(`wallets/${req.user.uid}`).transaction((current) => {
-        const w = current || { inr: 0, usdt: 0 };
+        const w = current || { inr: 0, usdt: 0, lockedUsdt: 0 };
+        const amt = Number(order.usdtAmount || 0);
         return {
           ...w,
-          usdt: Number((Number(w.usdt || 0) + Number(order.usdtAmount || 0)).toFixed(4)),
+          usdt: Number((Number(w.usdt || 0) + amt).toFixed(4)),
+          lockedUsdt: Math.max(0, Number((Number(w.lockedUsdt || 0) - amt).toFixed(4))),
           updatedAt: Date.now(),
         };
       });
     }
 
-    await orderRef.update({ status: 'cancelled', updatedAt: Date.now() });
+    const patch = { status: 'cancelled', cancelledAt: Date.now() };
+    await ref.update(patch);
+    await db.ref(`adminQueue/orders/${orderId}`).update(patch);
     return res.json({ ok: true, id: orderId, status: 'cancelled' });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ---- BEP-20 USDT Deposits & Withdrawals ----
+app.get('/api/transfers', requireUser, async (req, res) => {
+  try {
+    const [depSnap, wdSnap] = await Promise.all([
+      db.ref(`deposits/${req.user.uid}`).limitToLast(25).once('value'),
+      db.ref(`withdrawals/${req.user.uid}`).limitToLast(25).once('value'),
+    ]);
+    const deposits = Object.values(depSnap.val() || {}).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    const withdrawals = Object.values(wdSnap.val() || {}).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    return res.json({ ok: true, deposits, withdrawals });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/deposits', requireUser, async (req, res) => {
+  try {
+    const { amountUsdt, txHash } = req.body || {};
+    const amt = Number(amountUsdt);
+    const hash = String(txHash || '').trim();
+    if (!Number.isFinite(amt) || amt < 5) {
+      return res.status(400).json({ ok: false, error: 'Minimum deposit is 5 USDT (BEP-20)' });
+    }
+    if (!/^0x[a-fA-F0-9]{64}$/.test(hash)) {
+      return res.status(400).json({ ok: false, error: 'Enter a valid BEP-20 tx hash (0x + 64 hex chars)' });
+    }
+
+    const ref = db.ref(`deposits/${req.user.uid}`).push();
+    const record = {
+      id: ref.key,
+      uid: req.user.uid,
+      email: req.user.email || '',
+      network: 'BEP-20',
+      amountUsdt: Number(amt.toFixed(4)),
+      txHash: hash,
+      status: 'pending',
+      createdAt: Date.now(),
+    };
+    await ref.set(record);
+    await db.ref(`adminQueue/deposits/${record.id}`).set(record);
+    return res.status(201).json({ ok: true, deposit: record });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/withdrawals', requireUser, async (req, res) => {
+  try {
+    const { amountUsdt, address } = req.body || {};
+    const amt = Number(amountUsdt);
+    const addr = String(address || '').trim();
+    if (!Number.isFinite(amt) || amt < 10) {
+      return res.status(400).json({ ok: false, error: 'Minimum withdrawal is 10 USDT (BEP-20)' });
+    }
+    if (!/^0x[a-fA-F0-9]{40}$/.test(addr)) {
+      return res.status(400).json({ ok: false, error: 'Enter a valid BEP-20 wallet address' });
+    }
+
+    const walletRef = db.ref(`wallets/${req.user.uid}`);
+    const tx = await walletRef.transaction((current) => {
+      const w = current || { inr: 0, usdt: 0, lockedUsdt: 0 };
+      const curUsdt = Number(w.usdt || 0);
+      if (curUsdt < amt) return;
+      return {
+        ...w,
+        usdt: Number((curUsdt - amt).toFixed(4)),
+        lockedUsdt: Number((Number(w.lockedUsdt || 0) + amt).toFixed(4)),
+        updatedAt: Date.now(),
+      };
+    });
+    if (!tx.committed) {
+      return res.status(400).json({ ok: false, error: 'Insufficient USDT balance' });
+    }
+
+    const ref = db.ref(`withdrawals/${req.user.uid}`).push();
+    const record = {
+      id: ref.key,
+      uid: req.user.uid,
+      email: req.user.email || '',
+      network: 'BEP-20',
+      amountUsdt: Number(amt.toFixed(4)),
+      address: addr,
+      status: 'pending',
+      createdAt: Date.now(),
+    };
+    await ref.set(record);
+    await db.ref(`adminQueue/withdrawals/${record.id}`).set(record);
+    return res.status(201).json({ ok: true, withdrawal: record, wallet: tx.snapshot.val() });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ---- Admin Review Endpoints (x-admin-key) ----
+app.get('/api/admin/queues', requireAdminKey, async (_req, res) => {
+  try {
+    const snap = await db.ref('adminQueue').once('value');
+    const q = snap.val() || {};
+    return res.json({
+      ok: true,
+      orders: Object.values(q.orders || {}),
+      deposits: Object.values(q.deposits || {}),
+      withdrawals: Object.values(q.withdrawals || {}),
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/admin/deposits/:uid/:id/approve', requireAdminKey, async (req, res) => {
+  try {
+    const { uid, id } = req.params;
+    const depRef = db.ref(`deposits/${uid}/${id}`);
+    const snap = await depRef.once('value');
+    const dep = snap.val();
+    if (!dep || dep.status !== 'pending') return res.status(400).json({ ok: false, error: 'Invalid deposit' });
+
+    await db.ref(`wallets/${uid}`).transaction((current) => {
+      const w = current || { inr: 0, usdt: 0, lockedUsdt: 0 };
+      return {
+        ...w,
+        usdt: Number((Number(w.usdt || 0) + Number(dep.amountUsdt || 0)).toFixed(4)),
+        updatedAt: Date.now(),
+      };
+    });
+    await depRef.update({ status: 'approved', approvedAt: Date.now() });
+    await db.ref(`adminQueue/deposits/${id}`).update({ status: 'approved' });
+    return res.json({ ok: true });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/admin/withdrawals/:uid/:id/decide', requireAdminKey, async (req, res) => {
+  try {
+    const { uid, id } = req.params;
+    const approve = (req.body || {}).action === 'approve';
+    const wdRef = db.ref(`withdrawals/${uid}/${id}`);
+    const snap = await wdRef.once('value');
+    const wd = snap.val();
+    if (!wd || wd.status !== 'pending') return res.status(400).json({ ok: false, error: 'Invalid withdrawal' });
+
+    const amt = Number(wd.amountUsdt || 0);
+    await db.ref(`wallets/${uid}`).transaction((current) => {
+      const w = current || { inr: 0, usdt: 0, lockedUsdt: 0 };
+      const locked = Math.max(0, Number((Number(w.lockedUsdt || 0) - amt).toFixed(4)));
+      return {
+        ...w,
+        lockedUsdt: locked,
+        usdt: approve ? Number(w.usdt || 0) : Number((Number(w.usdt || 0) + amt).toFixed(4)),
+        updatedAt: Date.now(),
+      };
+    });
+    const status = approve ? 'completed' : 'rejected';
+    await wdRef.update({ status, decidedAt: Date.now() });
+    await db.ref(`adminQueue/withdrawals/${id}`).update({ status });
+    return res.json({ ok: true, status });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
