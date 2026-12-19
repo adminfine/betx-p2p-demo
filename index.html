@@ -52,6 +52,7 @@
       background: var(--card-2);
       border: 1px solid var(--border);
       color: var(--muted);
+      white-space: nowrap;
     }
     .auth-grid {
       display: grid;
@@ -79,10 +80,7 @@
       background: var(--card-2);
       color: var(--text);
     }
-    button:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-gold {
       background: var(--gold);
       color: #111;
@@ -96,6 +94,7 @@
       color: #fff;
       border-color: var(--green);
     }
+    .btn-mini { padding: 6px 10px; font-size: 12px; }
     .modes, .sides, .presets {
       display: grid;
       gap: 8px;
@@ -182,6 +181,7 @@
       font-size: 13px;
       display: flex;
       justify-content: space-between;
+      align-items: center;
       gap: 8px;
       margin-top: 8px;
     }
@@ -191,7 +191,6 @@
 </head>
 <body>
   <div class="wrap">
-    <!-- Account / Auth -->
     <div class="card">
       <div class="topbar">
         <div class="brand">BetX P2P</div>
@@ -216,7 +215,6 @@
       </div>
     </div>
 
-    <!-- Buy / Sell Card -->
     <div class="card">
       <div class="modes">
         <button id="mode-express" class="active-gold" type="button">Express Instant (2% fee · +₹2/USDT)</button>
@@ -236,7 +234,6 @@
       </div>
 
       <div class="price-box">Price ₹ <span id="active-price">104.33</span></div>
-
       <div id="premium-banner" class="banner">• +₹2.00/USDT instant premium applied</div>
 
       <div class="amount-row">
@@ -250,24 +247,21 @@
         <button type="button" data-preset="5000">₹5000</button>
       </div>
 
-      <div class="meta">
-        <span>Limit ₹500.00 - ₹50,000.00</span>
-      </div>
+      <div class="meta"><span>Limit ₹500.00 - ₹50,000.00</span></div>
 
       <div class="receive-row">
         <span style="color: var(--muted);">You Receive</span>
-        <strong id="usdt-receive">9.58 USDT</strong>
+        <strong id="usdt-receive">9.39 USDT</strong>
       </div>
 
       <button id="btn-submit-order" class="btn-gold" type="button">Instant Buy</button>
       <div id="status-msg" class="msg"></div>
     </div>
 
-    <!-- Order History -->
     <div class="card">
       <div class="topbar">
         <strong>Order History</strong>
-        <button id="btn-refresh-history" type="button" style="padding: 6px 10px; font-size: 12px;">Refresh</button>
+        <button id="btn-refresh-history" class="btn-mini" type="button">Refresh</button>
       </div>
       <div id="order-history">
         <div class="history-item" style="color: var(--muted);">Log in to view your orders.</div>
@@ -301,17 +295,17 @@
     const auth = getAuth(app);
 
     const state = {
-      mode: "express", // "express" | "standard"
-      side: "buy",     // "buy" | "sell"
+      mode: "express",
+      side: "buy",
       baseBuy: 102.33,
       baseSell: 90.33
     };
 
     const el = (id) => document.getElementById(id);
-
-    function setMsg(text) {
-      el("status-msg").textContent = text || "";
-    }
+    const setMsg = (text) => { el("status-msg").textContent = text || ""; };
+    const escapeHtml = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
 
     function setAuthBusy(busy) {
       el("btn-login").disabled = busy;
@@ -333,68 +327,73 @@
 
     function formatAuthError(err) {
       switch (err?.code || "") {
-        case "auth/invalid-email":
-          return "Invalid email format.";
+        case "auth/invalid-email": return "Invalid email format.";
         case "auth/user-not-found":
-        case "auth/invalid-credential":
-          return "Email or password is incorrect. If you are new, tap Sign Up.";
-        case "auth/wrong-password":
-          return "Wrong password.";
-        case "auth/email-already-in-use":
-          return "This email is already registered. Tap Log In instead.";
-        case "auth/weak-password":
-          return "Password is too weak (use at least 6 characters).";
-        case "auth/too-many-requests":
-          return "Too many attempts. Wait a minute and try again.";
-        case "auth/network-request-failed":
-          return "Network error. Check connection or shields/ad-blockers blocking Firebase.";
-        case "auth/unauthorized-domain":
-          return "Domain not authorized in Firebase Auth. Add adminfine.github.io.";
-        default:
-          return err?.message || "Authentication failed.";
+        case "auth/invalid-credential": return "Email or password is incorrect. If you are new, tap Sign Up.";
+        case "auth/wrong-password": return "Wrong password.";
+        case "auth/email-already-in-use": return "This email is already registered. Tap Log In instead.";
+        case "auth/weak-password": return "Password must be at least 6 characters.";
+        case "auth/too-many-requests": return "Too many attempts. Wait a minute and try again.";
+        case "auth/network-request-failed": return "Network error. Turn off Brave Shields/ad-blockers for this site.";
+        case "auth/unauthorized-domain": return "Add adminfine.github.io to Firebase Authorized domains.";
+        default: return err?.message || "Authentication failed.";
       }
     }
 
     function computeQuote() {
       const isExpress = state.mode === "express";
-      const premium = isExpress ? 2 : 0;
-      const buyerPrice = state.baseBuy + premium;
+      const buyerPrice = state.baseBuy + (isExpress ? 2 : 0);
       const sellerPrice = state.baseSell;
-      const spread = (buyerPrice - sellerPrice).toFixed(2);
-      const feePct = isExpress ? "2.0%" : "1.0%";
       const activePrice = state.side === "buy" ? buyerPrice : sellerPrice;
 
       el("buyer-rate").textContent = `₹${buyerPrice.toFixed(2)}`;
       el("seller-rate").textContent = `₹${sellerPrice.toFixed(2)}`;
-      el("spread-val").textContent = `₹${spread}`;
-      el("fee-val").textContent = feePct;
+      el("spread-val").textContent = `₹${(buyerPrice - sellerPrice).toFixed(2)}`;
+      el("fee-val").textContent = isExpress ? "2.0%" : "1.0%";
       el("active-price").textContent = activePrice.toFixed(2);
       el("premium-banner").classList.toggle("hidden", !isExpress);
       el("btn-submit-order").textContent = state.side === "buy" ? "Instant Buy" : "Instant Sell";
 
       const inr = Math.max(0, Number(el("inr-input").value) || 0);
-      const feeMultiplier = isExpress ? 0.98 : 0.99;
-      const usdt = activePrice > 0 ? (inr / activePrice) * feeMultiplier : 0;
+      const usdt = activePrice > 0 ? (inr / activePrice) * (isExpress ? 0.98 : 0.99) : 0;
       el("usdt-receive").textContent = `${usdt.toFixed(2)} USDT`;
-
       return { inr, usdt: Number(usdt.toFixed(4)), rate: activePrice };
     }
 
-    async function api(path, options = {}) {
+    async function api(path, options = {}, retries = 1) {
       const user = auth.currentUser;
       if (!user) throw new Error("Please log in first.");
       const token = await user.getIdToken();
-      const res = await fetch(`${API_BASE}${path}`, {
-        ...options,
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-          ...(options.headers || {})
+
+      for (let attempt = 0; attempt <= retries; attempt++) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 25000);
+        try {
+          const res = await fetch(`${API_BASE}${path}`, {
+            ...options,
+            signal: controller.signal,
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+              ...(options.headers || {})
+            }
+          });
+          clearTimeout(timer);
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) {
+            throw new Error(data.error || `Request failed (${res.status})`);
+          }
+          return data;
+        } catch (err) {
+          clearTimeout(timer);
+          if (attempt === retries) {
+            throw err.name === "AbortError"
+              ? new Error("Backend is waking up. Tap Refresh in 10 seconds.")
+              : err;
+          }
+          await new Promise((r) => setTimeout(r, 1500));
         }
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || "Request failed.");
-      return data;
+      }
     }
 
     async function refreshAccount() {
@@ -414,13 +413,17 @@
 
       historyBox.innerHTML = orders.map((o) => {
         const dt = o.createdAt ? new Date(o.createdAt).toLocaleString("en-IN") : "";
+        const canCancel = o.status === "pending";
         return `
           <div class="history-item">
             <div>
-              <strong>${String(o.type || "").toUpperCase()}</strong> · ₹${Number(o.inrAmount).toLocaleString("en-IN")} → ${Number(o.usdtAmount).toFixed(2)} USDT
-              <div style="color: var(--muted); font-size: 11px;">${o.mode || ""} · ${dt}</div>
+              <strong>${escapeHtml(String(o.type || "").toUpperCase())}</strong> · ₹${Number(o.inrAmount).toLocaleString("en-IN")} → ${Number(o.usdtAmount).toFixed(2)} USDT
+              <div style="color: var(--muted); font-size: 11px;">${escapeHtml(o.mode || "")} · ${escapeHtml(dt)}</div>
             </div>
-            <span class="pill">${o.status || "pending"}</span>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <span class="pill">${escapeHtml(o.status || "pending")}</span>
+              ${canCancel ? `<button class="btn-mini" data-cancel="${escapeHtml(o.id)}">Cancel</button>` : ""}
+            </div>
           </div>
         `;
       }).join("");
@@ -428,7 +431,7 @@
 
     async function handleAuth(mode) {
       if (location.protocol === "file:") {
-        setMsg("Open via https://adminfine.github.io/betx-p2p-demo/ (Firebase Auth blocks file://).");
+        setMsg("Open via https://adminfine.github.io/betx-p2p-demo/");
         return;
       }
       let creds;
@@ -444,7 +447,7 @@
       try {
         if (mode === "signup") {
           await createUserWithEmailAndPassword(auth, creds.email, creds.password);
-          setMsg("Account created and signed in.");
+          setMsg("Account created.");
         } else {
           await signInWithEmailAndPassword(auth, creds.email, creds.password);
           setMsg("Signed in.");
@@ -457,7 +460,6 @@
       }
     }
 
-    // Mode & side toggles
     el("mode-express").addEventListener("click", () => {
       state.mode = "express";
       el("mode-express").classList.add("active-gold");
@@ -483,7 +485,6 @@
       computeQuote();
     });
 
-    // Presets & input
     document.querySelectorAll("[data-preset]").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll("[data-preset]").forEach((b) => b.classList.remove("active-gold"));
@@ -494,59 +495,60 @@
     });
     el("inr-input").addEventListener("input", computeQuote);
 
-    // Auth actions
     el("btn-login").addEventListener("click", () => handleAuth("login"));
     el("btn-signup").addEventListener("click", () => handleAuth("signup"));
     el("auth-password").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        handleAuth("login");
-      }
+      if (e.key === "Enter") { e.preventDefault(); handleAuth("login"); }
     });
-
     el("btn-logout").addEventListener("click", async () => {
       setAuthBusy(true);
-      try {
-        await signOut(auth);
-        setMsg("Logged out.");
-      } catch (err) {
-        setMsg(formatAuthError(err));
-      } finally {
-        setAuthBusy(false);
-      }
+      try { await signOut(auth); setMsg("Logged out."); }
+      catch (err) { setMsg(formatAuthError(err)); }
+      finally { setAuthBusy(false); }
     });
 
-    // Submit order
     el("btn-submit-order").addEventListener("click", async () => {
       const { inr, usdt, rate } = computeQuote();
       if (inr < 500 || inr > 50000) {
         setMsg("Enter an amount between ₹500 and ₹50,000.");
         return;
       }
+      el("btn-submit-order").disabled = true;
       try {
         setMsg("Submitting order...");
         await api("/api/orders", {
           method: "POST",
-          body: JSON.stringify({
-            type: state.side,
-            mode: state.mode,
-            inrAmount: inr,
-            usdtAmount: usdt,
-            rate
-          })
+          body: JSON.stringify({ type: state.side, mode: state.mode, inrAmount: inr, usdtAmount: usdt, rate })
         });
         await refreshAccount();
         setMsg("Order saved to history.");
       } catch (e) {
         setMsg(e.message);
+      } finally {
+        el("btn-submit-order").disabled = false;
+      }
+    });
+
+    el("order-history").addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-cancel]");
+      if (!btn) return;
+      btn.disabled = true;
+      try {
+        setMsg("Cancelling order...");
+        await api(`/api/orders/${encodeURIComponent(btn.dataset.cancel)}/cancel`, { method: "POST" });
+        await refreshAccount();
+        setMsg("Order cancelled.");
+      } catch (err) {
+        setMsg(err.message);
+        btn.disabled = false;
       }
     });
 
     el("btn-refresh-history").addEventListener("click", async () => {
       try {
-        setMsg("Refreshing...");
+        setMsg("Syncing wallet & history...");
         await refreshAccount();
-        setMsg("");
+        setMsg("Synced.");
       } catch (e) {
         setMsg(e.message);
       }
@@ -565,10 +567,12 @@
       el("user-email-label").textContent = user.email || user.uid;
       el("auth-form").classList.add("hidden");
       el("auth-logged-in").classList.remove("hidden");
+      setMsg("Syncing account...");
       try {
         await refreshAccount();
+        setMsg("");
       } catch (e) {
-        setMsg(`Signed in, but backend sync failed: ${e.message}`);
+        setMsg(`Signed in, backend sync pending: ${e.message}`);
       }
     });
 
