@@ -79,6 +79,10 @@
       background: var(--card-2);
       color: var(--text);
     }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
     .btn-gold {
       background: var(--gold);
       color: #111;
@@ -309,6 +313,48 @@
       el("status-msg").textContent = text || "";
     }
 
+    function setAuthBusy(busy) {
+      el("btn-login").disabled = busy;
+      el("btn-signup").disabled = busy;
+      el("btn-logout").disabled = busy;
+    }
+
+    function getAuthCredentials() {
+      const email = (el("auth-email").value || "").trim().toLowerCase();
+      const password = el("auth-password").value || "";
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new Error("Enter a valid email address.");
+      }
+      if (password.length < 6) {
+        throw new Error("Password must be at least 6 characters.");
+      }
+      return { email, password };
+    }
+
+    function formatAuthError(err) {
+      switch (err?.code || "") {
+        case "auth/invalid-email":
+          return "Invalid email format.";
+        case "auth/user-not-found":
+        case "auth/invalid-credential":
+          return "Email or password is incorrect. If you are new, tap Sign Up.";
+        case "auth/wrong-password":
+          return "Wrong password.";
+        case "auth/email-already-in-use":
+          return "This email is already registered. Tap Log In instead.";
+        case "auth/weak-password":
+          return "Password is too weak (use at least 6 characters).";
+        case "auth/too-many-requests":
+          return "Too many attempts. Wait a minute and try again.";
+        case "auth/network-request-failed":
+          return "Network error. Check connection or shields/ad-blockers blocking Firebase.";
+        case "auth/unauthorized-domain":
+          return "Domain not authorized in Firebase Auth. Add adminfine.github.io.";
+        default:
+          return err?.message || "Authentication failed.";
+      }
+    }
+
     function computeQuote() {
       const isExpress = state.mode === "express";
       const premium = isExpress ? 2 : 0;
@@ -380,6 +426,37 @@
       }).join("");
     }
 
+    async function handleAuth(mode) {
+      if (location.protocol === "file:") {
+        setMsg("Open via https://adminfine.github.io/betx-p2p-demo/ (Firebase Auth blocks file://).");
+        return;
+      }
+      let creds;
+      try {
+        creds = getAuthCredentials();
+      } catch (e) {
+        setMsg(e.message);
+        return;
+      }
+
+      setAuthBusy(true);
+      setMsg(mode === "signup" ? "Creating account..." : "Signing in...");
+      try {
+        if (mode === "signup") {
+          await createUserWithEmailAndPassword(auth, creds.email, creds.password);
+          setMsg("Account created and signed in.");
+        } else {
+          await signInWithEmailAndPassword(auth, creds.email, creds.password);
+          setMsg("Signed in.");
+        }
+        el("auth-password").value = "";
+      } catch (err) {
+        setMsg(formatAuthError(err));
+      } finally {
+        setAuthBusy(false);
+      }
+    }
+
     // Mode & side toggles
     el("mode-express").addEventListener("click", () => {
       state.mode = "express";
@@ -418,29 +495,25 @@
     el("inr-input").addEventListener("input", computeQuote);
 
     // Auth actions
-    el("btn-login").addEventListener("click", async () => {
-      try {
-        setMsg("Signing in...");
-        await signInWithEmailAndPassword(auth, el("auth-email").value.trim(), el("auth-password").value);
-        setMsg("Signed in.");
-      } catch (e) {
-        setMsg(e.message);
-      }
-    });
-
-    el("btn-signup").addEventListener("click", async () => {
-      try {
-        setMsg("Creating account...");
-        await createUserWithEmailAndPassword(auth, el("auth-email").value.trim(), el("auth-password").value);
-        setMsg("Account created.");
-      } catch (e) {
-        setMsg(e.message);
+    el("btn-login").addEventListener("click", () => handleAuth("login"));
+    el("btn-signup").addEventListener("click", () => handleAuth("signup"));
+    el("auth-password").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleAuth("login");
       }
     });
 
     el("btn-logout").addEventListener("click", async () => {
-      await signOut(auth);
-      setMsg("Logged out.");
+      setAuthBusy(true);
+      try {
+        await signOut(auth);
+        setMsg("Logged out.");
+      } catch (err) {
+        setMsg(formatAuthError(err));
+      } finally {
+        setAuthBusy(false);
+      }
     });
 
     // Submit order
@@ -495,7 +568,7 @@
       try {
         await refreshAccount();
       } catch (e) {
-        setMsg(e.message);
+        setMsg(`Signed in, but backend sync failed: ${e.message}`);
       }
     });
 
