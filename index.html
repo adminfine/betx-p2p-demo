@@ -2,1681 +2,504 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>BetX P2P Express — Instant Buy & Sell USDT</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BetX P2P — Buy / Sell USDT</title>
   <style>
     :root {
-      --bg-outer: #eef0f3;
-      --bg-app: #f5f5f5;
-      --card: #ffffff;
-      --surface: #f5f5f5;
-      --text-main: #1e2329;
-      --text-muted: #707a8a;
-      --text-subtle: #929aa5;
-      --border: #eaecef;
-      --yellow: #f0b90b;
-      --yellow-bright: #fcd535;
-      --yellow-hover: #e0ad08;
-      --green: #0ecb81;
-      --red: #f6465d;
-      --tether: #26a17b;
-      --shadow-sheet: 0 -8px 28px rgba(0, 0, 0, 0.14);
-      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --bg: #0b0f17;
+      --card: #131a26;
+      --card-2: #192232;
+      --text: #f3f6fb;
+      --muted: #94a3b8;
+      --border: #263247;
+      --gold: #f5b921;
+      --green: #16a34a;
+      --green-soft: rgba(22, 163, 74, 0.14);
+      --gold-soft: rgba(245, 185, 33, 0.14);
     }
-
-    body.dark {
-      --bg-outer: #0b0e11;
-      --bg-app: #12161c;
-      --card: #1e2329;
-      --surface: #2b3139;
-      --text-main: #eaecef;
-      --text-muted: #848e9c;
-      --text-subtle: #5e6673;
-      --border: #2b3139;
-      --shadow-sheet: 0 -8px 28px rgba(0, 0, 0, 0.5);
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-    }
-
+    * { box-sizing: border-box; }
     body {
-      font-family: var(--font-sans);
-      background-color: var(--bg-outer);
-      color: var(--text-main);
-      display: flex;
-      justify-content: center;
-      min-height: 100vh;
-    }
-
-    .app-frame {
-      width: 100%;
-      max-width: 420px;
-      min-height: 100vh;
-      background-color: var(--bg-app);
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      box-shadow: 0 0 36px rgba(0, 0, 0, 0.08);
-      overflow-x: hidden;
-    }
-
-    /* Header */
-    .header {
-      background-color: var(--bg-app);
-      padding: 14px 16px 10px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-
-    .header-top {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-    }
-
-    .icon-btn {
-      position: absolute;
-      background: transparent;
-      border: none;
-      color: var(--text-main);
-      cursor: pointer;
-      padding: 6px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .icon-btn:active { background-color: rgba(128, 128, 128, 0.14); }
-    .back-btn { left: -6px; }
-    .theme-btn { right: -4px; font-size: 16px; }
-
-    .header-title-wrap {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 18px;
-      font-weight: 700;
-    }
-
-    /* Buy | Sell Pill Switcher */
-    .side-switcher {
-      margin-top: 12px;
-      width: 100%;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 4px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 4px;
-    }
-
-    .side-btn {
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
-      font-size: 13.5px;
-      font-weight: 700;
-      padding: 8px 0;
-      border-radius: 7px;
-      cursor: pointer;
-      transition: all 0.18s ease;
-    }
-
-    .side-btn.active-buy {
-      background: var(--green);
-      color: #ffffff;
-    }
-
-    .side-btn.active-sell {
-      background: var(--red);
-      color: #ffffff;
-    }
-
-    /* Express vs Standard P2P Mode Pill */
-    .mode-switcher {
-      margin-top: 10px;
-      width: 100%;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 99px;
-      padding: 3px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 3px;
-    }
-
-    .mode-btn {
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
-      font-size: 12px;
-      font-weight: 700;
-      padding: 6px 8px;
-      border-radius: 99px;
-      cursor: pointer;
-      transition: all 0.16s ease;
-    }
-
-    .mode-btn.active {
-      background: var(--yellow-bright);
-      color: #1e2329;
-      box-shadow: 0 2px 6px rgba(240, 185, 11, 0.28);
-    }
-
-    /* Instant Liquidity Status Badge */
-    .liquidity-badge {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      background: rgba(14, 203, 129, 0.12);
-      border: 1px solid rgba(14, 203, 129, 0.35);
-      color: #089960;
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 12px;
-      font-weight: 700;
-    }
-
-    body.dark .liquidity-badge {
-      color: var(--green);
-    }
-
-    /* Compact Simulated Wallet Bar */
-    .wallet-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 9px 12px;
-      font-size: 12px;
-    }
-
-    .wallet-bar-vals {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-family: var(--font-mono);
-      font-weight: 700;
-    }
-
-    .wallet-add-btn {
-      border: none;
-      background: rgba(240, 185, 11, 0.18);
-      color: #b38600;
-      font-size: 11.5px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 99px;
-      cursor: pointer;
-    }
-
-    body.dark .wallet-add-btn {
-      color: var(--yellow-bright);
-    }
-
-    /* Simulated Incoming Buyer Alert */
-    .incoming-alert {
-      background: rgba(14, 203, 129, 0.12);
-      border: 1px solid rgba(14, 203, 129, 0.38);
-      border-radius: 11px;
-      padding: 10px 12px;
-      font-size: 12.5px;
-      line-height: 1.45;
-      color: var(--text-main);
-    }
-
-    /* Split-Rate Indicator Bar */
-    .split-bar {
-      margin-top: 8px;
-      width: 100%;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 6px 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 11px;
-      color: var(--text-muted);
-    }
-
-    .split-bar strong {
-      font-family: var(--font-mono);
-      font-weight: 700;
-    }
-
-    .split-buy { color: var(--green); }
-    .split-sell { color: var(--red); }
-    .split-spread { color: #c99400; }
-    body.dark .split-spread { color: var(--yellow-bright); }
-
-    /* Live Price Row */
-    .price-row {
-      margin-top: 8px;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 13px;
-      color: var(--text-muted);
-      cursor: pointer;
-      padding: 3px 8px;
-      border-radius: 8px;
-    }
-
-    .price-row:hover { background-color: rgba(128, 128, 128, 0.08); }
-    .price-val { color: var(--text-main); font-weight: 600; font-family: var(--font-mono); }
-
-    /* Inline Price Editor */
-    .price-editor {
-      display: none;
-      margin-top: 8px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 6px 10px;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-
-    .price-editor.open { display: flex; }
-
-    .price-editor input {
-      width: 90px;
-      border: 1px solid var(--border);
-      background: var(--bg-app);
-      color: var(--text-main);
-      border-radius: 6px;
-      padding: 4px 8px;
-      font-size: 13px;
-      font-weight: 600;
-      font-family: var(--font-mono);
-      outline: none;
-    }
-
-    .price-editor button {
-      border: none;
-      background: var(--yellow-bright);
-      color: #1e2329;
-      font-weight: 700;
-      font-size: 12px;
-      padding: 5px 10px;
-      border-radius: 6px;
-      cursor: pointer;
-    }
-
-    .price-editor .preset-mini {
-      background: var(--surface);
-      color: var(--text-main);
-      border: 1px solid var(--border);
-    }
-
-    /* Main Content */
-    .content {
-      flex: 1;
-      padding: 8px 16px 110px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .card {
-      background-color: var(--card);
-      border-radius: 14px;
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
       padding: 16px;
     }
-
-    /* By INR / By USDT Tabs */
-    .tabs {
+    .wrap {
+      max-width: 480px;
+      margin: 0 auto;
       display: flex;
-      gap: 22px;
-      margin-bottom: 18px;
+      flex-direction: column;
+      gap: 14px;
     }
-
-    .tab-btn {
-      background: transparent;
-      border: none;
-      font-size: 14.5px;
-      font-weight: 600;
-      color: var(--text-muted);
-      cursor: pointer;
-      padding-bottom: 8px;
-      position: relative;
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
     }
-
-    .tab-btn.active { color: var(--text-main); }
-
-    .tab-btn.active::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      bottom: 0;
-      width: 24px;
-      height: 3px;
-      border-radius: 2px;
-      background-color: var(--yellow);
-    }
-
-    /* Amount Input */
-    .amount-box {
+    .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 10px;
       gap: 8px;
     }
-
-    .amount-input {
+    .brand { font-weight: 700; font-size: 18px; }
+    .pill {
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .auth-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .auth-grid .full { grid-column: 1 / -1; }
+    input, button {
+      font: inherit;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    input {
       width: 100%;
-      border: none;
-      background: transparent;
-      color: var(--text-main);
-      font-size: 36px;
-      font-weight: 700;
+      padding: 11px 12px;
+      background: var(--card-2);
+      color: var(--text);
       outline: none;
-      letter-spacing: -0.5px;
-      caret-color: var(--yellow);
     }
-
-    .amount-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-shrink: 0;
-    }
-
-    .clear-btn {
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
-      font-size: 18px;
-      line-height: 1;
+    button {
+      padding: 11px 14px;
+      font-weight: 600;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      background: var(--card-2);
+      color: var(--text);
     }
-
-    .currency-lbl { font-size: 14px; font-weight: 600; color: var(--text-main); }
-
-    .all-btn {
-      border: none;
-      background: transparent;
-      color: #c99400;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
+    .btn-gold {
+      background: var(--gold);
+      color: #111;
+      border-color: var(--gold);
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
     }
-
-    body.dark .all-btn { color: var(--yellow-bright); }
-
-    /* Preset Chips */
-    .preset-chips {
-      display: flex;
+    .btn-green {
+      background: var(--green);
+      color: #fff;
+      border-color: var(--green);
+    }
+    .modes, .sides, .presets {
+      display: grid;
       gap: 8px;
+      margin-top: 10px;
+    }
+    .modes, .sides { grid-template-columns: 1fr 1fr; }
+    .presets { grid-template-columns: repeat(3, 1fr); }
+    .active-gold {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+    .active-green {
+      background: var(--green-soft);
+      border-color: var(--green);
+      color: #4ade80;
+    }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
       margin-top: 12px;
     }
-
-    .chip-btn {
-      flex: 1;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text-main);
-      font-size: 12.5px;
-      font-weight: 600;
-      padding: 7px 6px;
-      border-radius: 8px;
-      cursor: pointer;
-    }
-
-    .chip-btn.active {
-      border-color: var(--yellow);
-      background: rgba(240, 185, 11, 0.12);
-      color: #b38600;
-    }
-
-    body.dark .chip-btn.active { color: var(--yellow-bright); }
-
-    .limit-msg {
-      margin-top: 10px;
-      font-size: 12px;
-      color: var(--text-muted);
-      font-weight: 500;
-    }
-
-    .limit-msg.error { color: var(--red); }
-
-    .insufficient-msg {
-      display: none;
-      margin-top: 8px;
-      font-size: 12px;
-      color: var(--red);
-      font-weight: 500;
-    }
-
-    .insufficient-msg.show { display: block; }
-
-    .balance-row {
-      margin-top: 10px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12.5px;
-      color: var(--text-muted);
-    }
-
-    .balance-text {
-      border-bottom: 1px dashed var(--text-subtle);
-      padding-bottom: 1px;
-    }
-
-    .add-btn {
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      border: 1.5px solid var(--text-main);
-      background: transparent;
-      color: var(--text-main);
-      font-size: 13px;
-      font-weight: 700;
-      line-height: 1;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-
-    .add-link {
-      color: #c99400;
-      font-weight: 600;
-      cursor: pointer;
-      margin-left: 4px;
-    }
-
-    body.dark .add-link { color: var(--yellow-bright); }
-
-    .summary-row {
-      margin-top: 14px;
-      padding-top: 12px;
-      border-top: 1px dashed var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 14px;
-      cursor: pointer;
-    }
-
-    .summary-lbl { color: var(--text-muted); font-weight: 500; }
-
-    .summary-val {
-      color: var(--text-main);
-      font-weight: 700;
-      font-family: var(--font-mono);
-      border-bottom: 1px dashed var(--text-subtle);
-      padding-bottom: 1px;
-    }
-
-    /* Payment Method Row */
-    .payment-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      cursor: pointer;
-    }
-
-    .payment-lbl { font-size: 14px; color: var(--text-muted); font-weight: 500; }
-    .payment-selected { font-size: 14px; color: var(--text-main); font-weight: 600; }
-
-    /* Advertiser Info */
-    .section-heading { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
-
-    .adv-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 12px;
-    }
-
-    .adv-name-wrap {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 14.5px;
-      font-weight: 700;
-    }
-
-    .adv-online {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 12.5px;
-      color: var(--text-muted);
-    }
-
-    .online-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background-color: var(--green);
-    }
-
-    .adv-terms {
-      font-size: 13px;
-      line-height: 1.55;
-      color: var(--text-muted);
-      white-space: pre-line;
-    }
-
-    /* Active Flow Views (Buy Pay/UTR & Sell Escrow) */
-    .flow-view {
-      display: none;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .flow-view.active { display: flex; }
-
-    .timer-banner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: rgba(240, 185, 11, 0.14);
-      border: 1px solid rgba(240, 185, 11, 0.4);
-      border-radius: 12px;
-      padding: 12px 14px;
-    }
-
-    .timer-lbl { font-size: 13px; font-weight: 600; }
-
-    .timer-val {
-      font-family: var(--font-mono);
-      font-size: 15px;
-      font-weight: 800;
-      color: #b38600;
-    }
-
-    body.dark .timer-val { color: var(--yellow-bright); }
-
-    .upi-box {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 11px 12px;
-      margin-top: 8px;
-      gap: 8px;
-    }
-
-    .upi-text {
-      font-family: var(--font-mono);
-      font-size: 13.5px;
-      font-weight: 700;
-      word-break: break-all;
-    }
-
-    .copy-btn {
-      border: none;
-      background: var(--yellow-bright);
-      color: #1e2329;
-      font-size: 12px;
-      font-weight: 700;
-      padding: 6px 12px;
-      border-radius: 7px;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-
-    .utr-input {
-      width: 100%;
-      margin-top: 8px;
-      border: 1.5px solid var(--border);
-      background: var(--surface);
-      color: var(--text-main);
-      border-radius: 10px;
-      padding: 12px 14px;
-      font-family: var(--font-mono);
-      font-size: 15px;
-      font-weight: 600;
-      outline: none;
-    }
-
-    .utr-input:focus { border-color: var(--yellow); }
-
-    .success-card {
-      display: none;
+    .price-box {
       text-align: center;
-      padding: 24px 16px;
-    }
-
-    .success-card.show { display: block; }
-
-    .success-icon {
-      width: 52px;
-      height: 52px;
-      border-radius: 50%;
-      background: rgba(14, 203, 129, 0.14);
-      color: var(--green);
-      font-size: 26px;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 0 auto 12px;
-    }
-
-    /* Sticky Bottom Bar */
-    .bottom-bar {
-      position: fixed;
-      bottom: 0;
-      width: 100%;
-      max-width: 420px;
-      background-color: var(--card);
-      border-top: 1px solid var(--border);
-      padding: 12px 16px 16px;
-      z-index: 20;
-    }
-
-    .cta-btn {
-      width: 100%;
-      height: 46px;
-      border: none;
-      border-radius: 10px;
-      background-color: var(--yellow-bright);
-      color: #1e2329;
-      font-size: 15.5px;
+      margin: 12px 0;
+      font-size: 18px;
       font-weight: 700;
-      cursor: pointer;
     }
-
-    .cta-btn:hover { background-color: var(--yellow); }
-    .cta-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-
-    .secondary-btn {
-      width: 100%;
-      height: 40px;
-      margin-top: 8px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: transparent;
-      color: var(--text-muted);
-      font-size: 13.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    /* Bottom Sheet */
-    .sheet-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.48);
-      z-index: 50;
-      display: flex;
-      justify-content: center;
-      align-items: flex-end;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.22s ease;
-    }
-
-    .sheet-backdrop.open { opacity: 1; pointer-events: auto; }
-
-    .bottom-sheet {
-      width: 100%;
-      max-width: 420px;
-      background-color: var(--card);
-      border-radius: 20px 20px 0 0;
-      padding: 12px 18px 24px;
-      box-shadow: var(--shadow-sheet);
-      transform: translateY(100%);
-      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .sheet-backdrop.open .bottom-sheet { transform: translateY(0); }
-
-    .drag-handle {
-      width: 38px;
-      height: 4px;
-      border-radius: 99px;
-      background-color: #d6dae0;
-      margin: 0 auto 16px;
-    }
-
-    body.dark .drag-handle { background-color: #474d57; }
-
-    .sheet-title { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
-
-    .detail-row {
+    .wallet-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 14px;
-      margin-bottom: 12px;
-    }
-
-    .detail-lbl { color: var(--text-muted); }
-    .detail-val { font-weight: 700; font-family: var(--font-mono); }
-    .detail-val.zero-fee { color: var(--green); }
-
-    /* Tree Connector for Sell Breakdown */
-    .tree-wrap {
-      margin-left: 8px;
-      padding-left: 16px;
-      border-left: 1.5px solid var(--border);
-      margin-bottom: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .tree-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 13.5px;
-      position: relative;
-    }
-
-    .tree-row::before {
-      content: "";
-      position: absolute;
-      left: -16px;
-      top: 50%;
-      width: 11px;
-      height: 1.5px;
-      background-color: var(--border);
-    }
-
-    .tree-lbl {
-      color: var(--text-muted);
-      border-bottom: 1px dashed var(--text-subtle);
-      padding-bottom: 1px;
-    }
-
-    .tree-val { font-weight: 600; font-family: var(--font-mono); }
-
-    /* Payment Options */
-    .pay-option {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 13px 14px;
+      background: var(--card-2);
       border: 1px solid var(--border);
       border-radius: 12px;
-      margin-bottom: 10px;
-      cursor: pointer;
+      padding: 10px 12px;
+      font-size: 14px;
+      margin-top: 10px;
     }
-
-    .pay-option.selected {
-      border-color: var(--yellow);
-      background-color: rgba(240, 185, 11, 0.08);
-    }
-
-    .pay-opt-name { font-size: 14px; font-weight: 600; }
-    .pay-opt-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
-
-    /* Toast */
-    .toast {
-      position: fixed;
-      top: 18px;
-      left: 50%;
-      transform: translateX(-50%) translateY(-16px);
-      background: #1e2329;
-      color: #ffffff;
-      padding: 10px 18px;
-      border-radius: 99px;
+    .banner {
+      background: var(--green-soft);
+      color: #86efac;
+      border: 1px solid rgba(22, 163, 74, 0.35);
+      border-radius: 12px;
+      padding: 10px 12px;
       font-size: 13px;
-      font-weight: 600;
-      z-index: 100;
-      opacity: 0;
-      pointer-events: none;
-      transition: all 0.22s ease;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
-      white-space: nowrap;
+      text-align: center;
+      margin: 10px 0;
     }
-
-    body.dark .toast { background: #eaecef; color: #1e2329; }
-    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-    .hidden { display: none !important; }
+    .amount-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-top: 8px;
+    }
+    .amount-row input {
+      border: none;
+      background: transparent;
+      font-size: 24px;
+      font-weight: 700;
+      padding: 0;
+    }
+    .receive-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 14px 0;
+      font-size: 15px;
+    }
+    .history-item {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .msg { font-size: 13px; color: var(--gold); min-height: 18px; margin-top: 8px; }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
-
-  <div id="toast" class="toast">Ready</div>
-
-  <div class="app-frame">
-    <!-- Top Header -->
-    <header class="header">
-      <div class="header-top">
-        <button class="icon-btn back-btn" onclick="handleBack()" aria-label="Back">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="19" y1="12" x2="5" y2="12"></line>
-            <polyline points="12 19 5 12 12 5"></polyline>
-          </svg>
-        </button>
-
-        <div class="header-title-wrap">
-          <svg width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <circle cx="16" cy="16" r="16" fill="#26A17B"/>
-            <path d="M17.92 17.38c-.11.01-.68.04-1.94.04-1.01 0-1.72-.03-1.97-.04-3.88-.17-6.77-.85-6.77-1.66 0-.81 2.89-1.49 6.77-1.66v2.65c.25.02.98.06 1.99.06 1.21 0 1.82-.05 1.92-.06v-2.65c3.87.17 6.75.85 6.75 1.66 0 .81-2.88 1.49-6.75 1.66zm0-3.59v-2.37h5.42V7.81H8.66v3.61h5.35v2.37c-4.38.2-7.68 1.07-7.68 2.11 0 1.04 3.3 1.91 7.68 2.11v7.55h3.91v-7.55c4.37-.2 7.66-1.07 7.66-2.11 0-1.04-3.29-1.91-7.66-2.11z" fill="#fff"/>
-          </svg>
-          <span id="headerTitle">Buy USDT</span>
-        </div>
-
-        <button class="icon-btn theme-btn" id="themeToggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+  <div class="wrap">
+    <!-- Account / Auth -->
+    <div class="card">
+      <div class="topbar">
+        <div class="brand">BetX P2P</div>
+        <div id="auth-status" class="pill">Logged out</div>
       </div>
 
-      <!-- Mode Toggle Pill: Express (Instant) vs Standard P2P -->
-      <div class="mode-switcher" id="modeSwitcher">
-        <button id="modeExpressBtn" class="mode-btn active" onclick="switchDeskMode('EXPRESS')">Express Instant (2% fee · +₹2/USDT)</button>
-        <button id="modeStandardBtn" class="mode-btn" onclick="switchDeskMode('STANDARD')">Standard P2P (1% fee)</button>
+      <div id="auth-form" class="auth-grid">
+        <input id="auth-email" class="full" type="email" placeholder="Email" autocomplete="email" />
+        <input id="auth-password" class="full" type="password" placeholder="Password (min 6 chars)" autocomplete="current-password" />
+        <button id="btn-login" type="button">Log In</button>
+        <button id="btn-signup" class="btn-green" type="button">Sign Up</button>
       </div>
 
-      <!-- Buy | Sell Pill Switcher -->
-      <div class="side-switcher" id="sideSwitcher">
-        <button id="sideBuyBtn" class="side-btn active-buy" onclick="switchSide('BUY')">Buy USDT</button>
-        <button id="sideSellBtn" class="side-btn" onclick="switchSide('SELL')">Sell USDT</button>
+      <div id="auth-logged-in" class="topbar hidden" style="margin-top: 10px;">
+        <span id="user-email-label" class="pill"></span>
+        <button id="btn-logout" type="button">Log Out</button>
       </div>
 
-      <!-- Split-Rate Indicator -->
-      <div class="split-bar">
-        <span>Buyer <strong id="splitBuyText" class="split-buy">₹104.33</strong></span>
-        <span>Seller <strong id="splitSellText" class="split-sell">₹90.33</strong></span>
-        <span>Spread <strong id="splitSpreadText" class="split-spread">₹14.00</strong></span>
-        <span>Fee <strong id="splitFeeText" class="split-spread">2.0%</strong></span>
-      </div>
-
-      <!-- Live Editable Price -->
-      <div class="price-row" onclick="togglePriceEditor()">
-        <span>Price <span id="headerPrice" class="price-val">₹ 104.33</span></span>
-          <polyline points="23 4 23 10 17 10"></polyline>
-          <polyline points="1 20 1 14 7 14"></polyline>
-          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-        </svg>
-      </div>
-
-      <div id="priceEditor" class="price-editor">
-        <span style="font-size:12px;color:var(--text-muted);font-weight:600;">₹</span>
-        <input id="priceInput" type="number" step="0.01" min="1" value="102.33" />
-        <button onclick="savePrice()">Update</button>
-        <button type="button" class="preset-mini" onclick="setQuickPrice(98.01)">₹98.01</button>
-      </div>
-    </header>
-
-    <!-- MAIN INPUT VIEW (Shared for Buy & Sell) -->
-    <main id="tradeView" class="content">
-      <!-- Simulated Wallet Bar -->
       <div class="wallet-bar">
-        <div class="wallet-bar-vals">
-          <span id="walletUsdtTop">150.00 USDT</span>
-          <span style="color:var(--border);">|</span>
-          <span id="walletInrTop" style="color:var(--green);">₹15,000</span>
-        </div>
-        <button type="button" class="wallet-add-btn" onclick="addFunds()">+ Add</button>
+        <span style="color: var(--muted);">Wallet</span>
+        <strong id="wallet-balance">0.00 USDT | ₹0</strong>
+      </div>
+    </div>
+
+    <!-- Buy / Sell Card -->
+    <div class="card">
+      <div class="modes">
+        <button id="mode-express" class="active-gold" type="button">Express Instant (2% fee · +₹2/USDT)</button>
+        <button id="mode-standard" type="button">Standard P2P (1% fee)</button>
       </div>
 
-      <!-- Express Auto-Matched Liquidity Badge -->
-      <div id="liquidityBadge" class="liquidity-badge">
-        <span class="online-dot"></span>
-        <span id="liquidityBadgeText">+₹2.00/USDT instant premium applied</span>
+      <div class="sides">
+        <button id="side-buy" class="active-green" type="button">Buy USDT</button>
+        <button id="side-sell" type="button">Sell USDT</button>
       </div>
 
-      <section class="card">
-        <div class="tabs">
-          <button id="tabByInr" class="tab-btn active" onclick="setUnitMode('INR')">By INR</button>
-          <button id="tabByUsdt" class="tab-btn" onclick="setUnitMode('USDT')">By USDT</button>
-        </div>
-
-        <div class="amount-box">
-          <input id="amountInput" class="amount-input" type="number" step="any" min="0" value="1000" oninput="recalc()" />
-          <div class="amount-right">
-            <button class="clear-btn" onclick="clearInput()" aria-label="Clear amount">&times;</button>
-            <span id="unitLabel" class="currency-lbl">INR</span>
-            <button class="all-btn" onclick="fillAll()">All</button>
-          </div>
-        </div>
-
-        <!-- Buy Mode: Preset Chips & Limit -->
-        <div id="buyExtras">
-          <div class="preset-chips">
-            <button class="chip-btn" onclick="applyPreset(500)">₹500</button>
-            <button class="chip-btn active" onclick="applyPreset(1000)">₹1000</button>
-            <button class="chip-btn" onclick="applyPreset(5000)">₹5000</button>
-          </div>
-          <div id="limitMsg" class="limit-msg">Limit ₹500.00 - ₹50,000.00</div>
-        </div>
-
-        <!-- Sell Mode: Balance & Insufficient Warning -->
-        <div id="sellExtras" class="hidden">
-          <div id="insufficientMsg" class="insufficient-msg">
-            Insufficient balance in Spot Account
-            <span class="add-link" onclick="addFunds()">Add</span>
-          </div>
-          <div class="balance-row">
-            <span class="balance-text">Balance <strong id="balanceDisplay">150.00 USDT</strong></span>
-            <button class="add-btn" onclick="addFunds()" aria-label="Add demo funds">+</button>
-          </div>
-        </div>
-
-        <div class="summary-row" onclick="openOrderSheet()">
-          <span id="inlineSummaryLbl" class="summary-lbl">You Receive</span>
-          <span id="inlineSummaryVal" class="summary-val">9.77 USDT</span>
-        </div>
-      </section>
-
-      <!-- Payment Method Card (Standard P2P Mode) -->
-      <section id="paymentCard" class="card payment-row hidden" onclick="openPaymentSheet()">
-        <span id="paymentMethodLbl" class="payment-lbl">Select Payment Method</span>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="9 18 15 12 9 6"></polyline>
-        </svg>
-      </section>
-
-      <!-- Advertiser's Info (Standard P2P Mode) -->
-      <section id="advertiserCard" class="card hidden">
-        <h2 class="section-heading">Advertiser's Info</h2>
-        <div class="adv-header">
-          <div class="adv-name-wrap">
-            <span>FAST-PAYMENT-SERVICE</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="#8b5cf6" aria-hidden="true">
-              <path d="M12 2L3 9l9 13 9-13-9-7z"/>
-              <path d="M9.5 11.5l1.8 1.8 3.5-3.8" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="#f0b90b" aria-hidden="true">
-              <path d="M12 2l8 3v6c0 5.25-3.4 9.74-8 11-4.6-1.26-8-5.75-8-11V5l8-3z"/>
-            </svg>
-          </div>
-          <div class="adv-online">
-            <span class="online-dot"></span>
-            <span>Online</span>
-          </div>
-        </div>
-        <p id="advTerms" class="adv-terms">1. Use your own verified bank account for UPI transfer.
-2. Submit 12-digit UTR after payment.</p>
-      </section>
-    </main>
-
-    <!-- BUY FLOW: Pay & Submit UTR View -->
-    <main id="buyPayView" class="content flow-view">
-      <div class="timer-banner">
-        <span class="timer-lbl">Please pay within</span>
-        <span id="buyTimer" class="timer-val">15:00</span>
+      <div class="meta">
+        <span>Buyer <strong id="buyer-rate">₹104.33</strong></span>
+        <span>Seller <strong id="seller-rate">₹90.33</strong></span>
+        <span>Spread <strong id="spread-val">₹14.00</strong></span>
+        <span>Fee <strong id="fee-val">2.0%</strong></span>
       </div>
 
-      <section class="card" id="buyPayCard">
-        <div class="detail-row">
-          <span class="detail-lbl">Amount to Pay</span>
-          <span id="bpInr" class="detail-val" style="font-size:16px;">1000 INR</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-lbl">You Receive</span>
-          <span id="bpUsdt" class="detail-val" style="color:var(--tether);">9.77 USDT</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-lbl">Payment Method</span>
-          <span id="bpMethod" class="detail-val">UPI</span>
-        </div>
+      <div class="price-box">Price ₹ <span id="active-price">104.33</span></div>
 
-        <div style="margin-top:12px;">
-          <div style="font-size:12.5px;color:var(--text-muted);font-weight:600;">Seller UPI ID</div>
-          <div class="upi-box">
-            <span id="bpUpiText" class="upi-text">fastpay.merchant@ybl</span>
-            <button class="copy-btn" onclick="copyText('bpUpiText')">Copy</button>
-          </div>
-        </div>
+      <div id="premium-banner" class="banner">• +₹2.00/USDT instant premium applied</div>
 
-        <div style="margin-top:16px;">
-          <div style="font-size:12.5px;color:var(--text-muted);font-weight:600;">Enter 12-Digit UTR / Reference No.</div>
-          <input id="utrInput" class="utr-input" type="text" inputmode="numeric" maxlength="12" placeholder="e.g. 435192837465" oninput="this.value=this.value.replace(/\D/g,'')" />
-        </div>
-      </section>
-
-      <section class="card success-card" id="buySuccessCard">
-        <div class="success-icon">✓</div>
-        <h3 style="font-size:17px;font-weight:700;margin-bottom:6px;">Payment Submitted</h3>
-        <p style="font-size:13px;color:var(--text-muted);line-height:1.5;">
-          UTR <strong id="bpDoneUtr" style="color:var(--text-main);font-family:var(--font-mono);"></strong> sent to <strong>FAST-PAYMENT-SERVICE</strong>.
-          Your <strong id="bpDoneUsdt" style="color:var(--tether);"></strong> will be credited once verified.
-        </p>
-      </section>
-    </main>
-
-    <!-- SELL FLOW: Waiting for Buyer / Release Escrow View -->
-    <main id="sellEscrowView" class="content flow-view">
-      <div class="timer-banner">
-        <span class="timer-lbl">Waiting for Buyer Payment</span>
-        <span id="sellTimer" class="timer-val">15:00</span>
+      <div class="amount-row">
+        <input id="inr-input" type="number" min="500" max="50000" step="1" value="1000" />
+        <span class="pill">INR</span>
       </div>
 
-      <section class="card" id="sellEscrowCard">
-        <div id="incomingBuyerAlert" class="incoming-alert" style="margin-bottom:12px;">
-          <strong style="color:var(--green);">Incoming Buyer Payment Alert:</strong>
-          Buyer marked order <strong>PAID</strong> (UTR <span id="simBuyerUtr" style="font-family:var(--font-mono);font-weight:700;">435192837465</span>). Verify INR in your bank/UPI app and release escrow.
-        </div>
-        <div class="detail-row">
-          <span class="detail-lbl">Buyer Pays You</span>
-          <span id="seInr" class="detail-val" style="font-size:16px;color:var(--green);">1000 INR</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-lbl">Escrow Locked</span>
-          <span id="seTotalSell" class="detail-val">10.89 USDT</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-lbl">Release Quantity</span>
-          <span id="seRelease" class="detail-val">10.83 USDT</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-lbl">Platform Fee</span>
-          <span id="seFee" class="detail-val">0.06 USDT</span>
-        </div>
-        <div class="detail-row" style="margin-top:8px;">
-          <span class="detail-lbl">Receiving Account</span>
-          <span id="seMethod" class="detail-val">UPI</span>
-        </div>
-        <p style="margin-top:10px;font-size:12.5px;color:var(--text-muted);line-height:1.5;">
-          Only tap <strong>Release Crypto</strong> after verifying the INR payment has arrived in your bank/UPI app.
-        </p>
-      </section>
-
-      <section class="card success-card" id="sellSuccessCard">
-        <div class="success-icon">✓</div>
-        <h3 style="font-size:17px;font-weight:700;margin-bottom:6px;">Escrow Released</h3>
-        <p style="font-size:13px;color:var(--text-muted);line-height:1.5;">
-          Released <strong id="seDoneQty" style="color:var(--tether);"></strong> to buyer.
-          Your demo Spot balance has been updated.
-        </p>
-      </section>
-    </main>
-
-    <!-- Sticky Bottom Bar -->
-    <div class="bottom-bar">
-      <button id="mainCtaBtn" class="cta-btn" onclick="openOrderSheet()">Instant Buy</button>
-
-      <div id="buyPayActions" class="hidden">
-        <button id="submitUtrBtn" class="cta-btn" onclick="submitUtr()">Transferred, Submit UTR</button>
-        <button class="secondary-btn" onclick="backToTrade()">Cancel / Back</button>
+      <div class="presets">
+        <button type="button" data-preset="500">₹500</button>
+        <button type="button" data-preset="1000" class="active-gold">₹1000</button>
+        <button type="button" data-preset="5000">₹5000</button>
       </div>
 
-      <div id="sellEscrowActions" class="hidden">
-        <button id="releaseEscrowBtn" class="cta-btn" onclick="releaseEscrow()">Release Escrow</button>
-        <button class="secondary-btn" onclick="backToTrade()">Back</button>
+      <div class="meta">
+        <span>Limit ₹500.00 - ₹50,000.00</span>
+      </div>
+
+      <div class="receive-row">
+        <span style="color: var(--muted);">You Receive</span>
+        <strong id="usdt-receive">9.58 USDT</strong>
+      </div>
+
+      <button id="btn-submit-order" class="btn-gold" type="button">Instant Buy</button>
+      <div id="status-msg" class="msg"></div>
+    </div>
+
+    <!-- Order History -->
+    <div class="card">
+      <div class="topbar">
+        <strong>Order History</strong>
+        <button id="btn-refresh-history" type="button" style="padding: 6px 10px; font-size: 12px;">Refresh</button>
+      </div>
+      <div id="order-history">
+        <div class="history-item" style="color: var(--muted);">Log in to view your orders.</div>
       </div>
     </div>
   </div>
 
-  <!-- Slide-Up Order Details Bottom Sheet -->
-  <div id="orderBackdrop" class="sheet-backdrop" onclick="handleBackdropClick(event, 'orderBackdrop')">
-    <div class="bottom-sheet" onclick="event.stopPropagation()">
-      <div class="drag-handle"></div>
-      <h3 class="sheet-title">Order Details</h3>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
-      <!-- Buy Breakdown -->
-      <div id="sheetBuyContent">
-        <div class="detail-row">
-          <span class="detail-lbl">Mode</span>
-          <span id="sbMode" class="detail-val">Express (Instant)</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-lbl">You Pay</span>
-          <span id="sbPay" class="detail-val">1000 INR</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-lbl">USDT Price</span>
-          <span id="sbPrice" class="detail-val">104.33 INR</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-lbl">You Receive</span>
-          <span id="sbReceive" class="detail-val">9.58 USDT</span>
-        </div>
-        <div class="detail-row" style="margin-bottom:20px;">
-          <span class="detail-lbl">Fee</span>
-          <span class="detail-val zero-fee">0.00 USDT</span>
-        </div>
-      </div>
+    const API_BASE = "https://betx-p2p-demo.onrender.com";
 
-      <!-- Sell Tree Breakdown -->
-      <div id="sheetSellContent" class="hidden">
-        <div class="detail-row">
-          <span class="detail-lbl">Mode</span>
-          <span id="ssMode" class="detail-val">Express (Instant)</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-lbl">You Receive</span>
-          <span id="ssReceive" class="detail-val">1000 INR</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-lbl">USDT Price</span>
-          <span id="ssPrice" class="detail-val">90.33 INR</span>
-        </div>
-        <div class="detail-row" style="margin-bottom:10px;">
-          <span class="detail-lbl">You Sell</span>
-          <span id="ssTotal" class="detail-val">11.29 USDT</span>
-        </div>
-        <div class="tree-wrap">
-          <div class="tree-row">
-            <span class="tree-lbl">Release Quantity</span>
-            <span id="ssRelease" class="tree-val">11.07 USDT</span>
-          </div>
-          <div class="tree-row">
-            <span class="tree-lbl">Fee (<span id="ssFeePctLabel">2.0%</span>)</span>
-            <span id="ssFee" class="tree-val">0.22 USDT</span>
-          </div>
-        </div>
-      </div>
-
-      <button class="cta-btn" onclick="confirmOrderSheet()">OK</button>
-    </div>
-  </div>
-
-  <!-- Payment Method Bottom Sheet -->
-  <div id="paymentBackdrop" class="sheet-backdrop" onclick="handleBackdropClick(event, 'paymentBackdrop')">
-    <div class="bottom-sheet" onclick="event.stopPropagation()">
-      <div class="drag-handle"></div>
-      <h3 class="sheet-title">Select Payment Method</h3>
-
-      <div class="pay-option selected" onclick="selectPayment('UPI', 'fastpay.merchant@ybl', this)">
-        <div>
-          <div class="pay-opt-name">UPI</div>
-          <div class="pay-opt-sub">fastpay.merchant@ybl</div>
-        </div>
-        <span style="color:var(--green);font-weight:700;">Instant</span>
-      </div>
-
-      <div class="pay-option" onclick="selectPayment('IMPS Bank Transfer', 'IMPS: 912010048219 · UTIB0000412', this)">
-        <div>
-          <div class="pay-opt-name">IMPS Bank Transfer</div>
-          <div class="pay-opt-sub">Axis Bank •••• 8219</div>
-        </div>
-        <span style="color:var(--text-muted);font-size:12px;">2–5 min</span>
-      </div>
-
-      <div class="pay-option" onclick="selectPayment('PayTM', 'fastpay@paytm', this)">
-        <div>
-          <div class="pay-opt-name">PayTM</div>
-          <div class="pay-opt-sub">fastpay@paytm</div>
-        </div>
-        <span style="color:var(--green);font-weight:700;">Fast</span>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const MIN_BUY_INR = 500;
-    const MAX_BUY_INR = 50000;
-    const PRICING = {
-      baseRate: 92.33,
-      STANDARD: { buyerMarkup: 10.00, sellerDiscount: 0.00, feeRate: 0.01, label: 'Standard P2P' },
-      EXPRESS:  { buyerMarkup: 12.00, sellerDiscount: 2.00, feeRate: 0.02, label: 'Express (Instant)' }
+    const firebaseConfig = {
+      apiKey: "AIzaSyCIAEynhVdsCyQnQ8tCY47ycNJ9y8q5c1I",
+      authDomain: "betxp2p.firebaseapp.com",
+      databaseURL: "https://betxp2p-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "betxp2p",
+      storageBucket: "betxp2p.firebasestorage.app",
+      messagingSenderId: "80433414501",
+      appId: "1:80433414501:web:d49860e9a7c873b7e1e18c"
     };
-    const usedUtrs = new Set();
 
-    let deskMode = 'EXPRESS'; // 'EXPRESS' | 'STANDARD'
-    let side = 'BUY'; // 'BUY' | 'SELL'
-    let unitMode = 'INR'; // 'INR' | 'USDT'
-    let buyPrice = PRICING.baseRate + PRICING.EXPRESS.buyerMarkup;
-    let sellPrice = PRICING.baseRate - PRICING.EXPRESS.sellerDiscount;
-    let feeRate = PRICING.EXPRESS.feeRate;
-    let usdtBalance = 150.00;
-    let inrBalance = 15000.00;
-    let selectedPayment = 'UPI';
-    let selectedPayDetail = 'fastpay.merchant@ybl';
-    let timerInterval = null;
-    let remainingSec = 15 * 60;
-    let toastTimer = null;
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
 
-    function updateWalletBar() {
-      document.getElementById('walletUsdtTop').textContent = `${fmt(usdtBalance)} USDT`;
-      document.getElementById('walletInrTop').textContent = `₹${Math.round(inrBalance).toLocaleString('en-IN')}`;
-      document.getElementById('balanceDisplay').textContent = `${fmt(usdtBalance)} USDT`;
+    const state = {
+      mode: "express", // "express" | "standard"
+      side: "buy",     // "buy" | "sell"
+      baseBuy: 102.33,
+      baseSell: 90.33
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function setMsg(text) {
+      el("status-msg").textContent = text || "";
     }
 
-    function updateCtaLabel() {
-      if (deskMode === 'EXPRESS') {
-        document.getElementById('mainCtaBtn').textContent = side === 'BUY' ? 'Instant Buy' : 'Instant Sell';
-      } else {
-        document.getElementById('mainCtaBtn').textContent = side === 'BUY' ? 'Buy USDT' : 'Sell USDT';
-      }
+    function computeQuote() {
+      const isExpress = state.mode === "express";
+      const premium = isExpress ? 2 : 0;
+      const buyerPrice = state.baseBuy + premium;
+      const sellerPrice = state.baseSell;
+      const spread = (buyerPrice - sellerPrice).toFixed(2);
+      const feePct = isExpress ? "2.0%" : "1.0%";
+      const activePrice = state.side === "buy" ? buyerPrice : sellerPrice;
+
+      el("buyer-rate").textContent = `₹${buyerPrice.toFixed(2)}`;
+      el("seller-rate").textContent = `₹${sellerPrice.toFixed(2)}`;
+      el("spread-val").textContent = `₹${spread}`;
+      el("fee-val").textContent = feePct;
+      el("active-price").textContent = activePrice.toFixed(2);
+      el("premium-banner").classList.toggle("hidden", !isExpress);
+      el("btn-submit-order").textContent = state.side === "buy" ? "Instant Buy" : "Instant Sell";
+
+      const inr = Math.max(0, Number(el("inr-input").value) || 0);
+      const feeMultiplier = isExpress ? 0.98 : 0.99;
+      const usdt = activePrice > 0 ? (inr / activePrice) * feeMultiplier : 0;
+      el("usdt-receive").textContent = `${usdt.toFixed(2)} USDT`;
+
+      return { inr, usdt: Number(usdt.toFixed(4)), rate: activePrice };
     }
 
-    function updateExpressBadge() {
-      const badgeText = document.getElementById('liquidityBadgeText');
-      if (side === 'BUY') {
-        badgeText.textContent = '+₹2.00/USDT instant premium applied';
-      } else {
-        badgeText.textContent = '-₹2.00/USDT instant discount + 2% fee';
-      }
-    }
-
-    function switchDeskMode(newDeskMode) {
-      if (deskMode === newDeskMode) return;
-      deskMode = newDeskMode;
-      const cfg = PRICING[deskMode];
-      buyPrice = Number((PRICING.baseRate + cfg.buyerMarkup).toFixed(2));
-      sellPrice = Number((PRICING.baseRate - cfg.sellerDiscount).toFixed(2));
-      feeRate = cfg.feeRate;
-
-      document.getElementById('modeExpressBtn').classList.toggle('active', deskMode === 'EXPRESS');
-      document.getElementById('modeStandardBtn').classList.toggle('active', deskMode === 'STANDARD');
-      document.getElementById('liquidityBadge').classList.toggle('hidden', deskMode !== 'EXPRESS');
-      document.getElementById('paymentCard').classList.toggle('hidden', deskMode !== 'STANDARD');
-      document.getElementById('advertiserCard').classList.toggle('hidden', deskMode !== 'STANDARD');
-      updateExpressBadge();
-      updateCtaLabel();
-      recalc();
-    }
-
-    function fmt(n, d = 2) {
-      return Number(n).toFixed(d);
-    }
-
-    function activePrice() {
-      return side === 'BUY' ? buyPrice : sellPrice;
-    }
-
-    function compute() {
-      const raw = parseFloat(document.getElementById('amountInput').value);
-      const val = isNaN(raw) || raw < 0 ? 0 : raw;
-      const price = activePrice();
-
-      let inr = 0;
-      let baseUsdt = 0;
-      if (unitMode === 'INR') {
-        inr = val;
-        baseUsdt = price > 0 ? inr / price : 0;
-      } else {
-        baseUsdt = val;
-        inr = baseUsdt * price;
-      }
-
-      const fee = (side === 'SELL' && baseUsdt > 0)
-        ? Math.max(0.01, Math.round(baseUsdt * feeRate * 100) / 100)
-        : 0;
-      const totalSellUsdt = baseUsdt + fee;
-
-      return { inr, baseUsdt, fee, totalSellUsdt, price };
-    }
-
-    function updateSplitBar() {
-      const spread = buyPrice - sellPrice;
-      document.getElementById('splitBuyText').textContent = `₹${fmt(buyPrice)}`;
-      document.getElementById('splitSellText').textContent = `₹${fmt(sellPrice)}`;
-      document.getElementById('splitSpreadText').textContent = `₹${fmt(spread)}`;
-      document.getElementById('splitFeeText').textContent = `${(feeRate * 100).toFixed(1)}%`;
-    }
-
-    function recalc() {
-      const { inr, baseUsdt, fee, totalSellUsdt, price } = compute();
-      const inrText = Math.round(inr).toString();
-      const modeLabel = PRICING[deskMode].label;
-
-      updateSplitBar();
-      updateWalletBar();
-      updateExpressBadge();
-      document.getElementById('headerPrice').textContent = `₹ ${fmt(price)}`;
-      document.getElementById('balanceDisplay').textContent = `${fmt(usdtBalance)} USDT`;
-
-      if (side === 'BUY') {
-        document.getElementById('inlineSummaryLbl').textContent = 'You Receive';
-        document.getElementById('inlineSummaryVal').textContent = `${fmt(baseUsdt)} USDT`;
-
-        const limitEl = document.getElementById('limitMsg');
-        if (inr > 0 && (inr < MIN_BUY_INR || inr > MAX_BUY_INR)) {
-          limitEl.textContent = `Enter between ₹${MIN_BUY_INR.toLocaleString('en-IN')}.00 - ₹${MAX_BUY_INR.toLocaleString('en-IN')}.00`;
-          limitEl.classList.add('error');
-        } else {
-          limitEl.textContent = `Limit ₹${MIN_BUY_INR.toLocaleString('en-IN')}.00 - ₹${MAX_BUY_INR.toLocaleString('en-IN')}.00`;
-          limitEl.classList.remove('error');
+    async function api(path, options = {}) {
+      const user = auth.currentUser;
+      if (!user) throw new Error("Please log in first.");
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_BASE}${path}`, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+          ...(options.headers || {})
         }
-
-        document.querySelectorAll('.chip-btn').forEach(btn => {
-          const amt = parseInt(btn.textContent.replace(/\D/g, ''), 10);
-          btn.classList.toggle('active', unitMode === 'INR' && Math.round(inr) === amt);
-        });
-
-        document.getElementById('sbMode').textContent = modeLabel;
-        document.getElementById('sbPay').textContent = `${inrText} INR`;
-        document.getElementById('sbPrice').textContent = `${fmt(price)} INR`;
-        document.getElementById('sbReceive').textContent = `${fmt(baseUsdt)} USDT`;
-      } else {
-        document.getElementById('inlineSummaryLbl').textContent = 'You Sell';
-        document.getElementById('inlineSummaryVal').textContent = `${fmt(totalSellUsdt)} USDT`;
-
-        const insufficient = totalSellUsdt > usdtBalance;
-        document.getElementById('insufficientMsg').classList.toggle('show', insufficient);
-
-        document.getElementById('ssMode').textContent = modeLabel;
-        document.getElementById('ssReceive').textContent = `${inrText} INR`;
-        document.getElementById('ssPrice').textContent = `${fmt(price)} INR`;
-        document.getElementById('ssTotal').textContent = `${fmt(totalSellUsdt)} USDT`;
-        document.getElementById('ssRelease').textContent = `${fmt(baseUsdt)} USDT`;
-        document.getElementById('ssFeePctLabel').textContent = `${(feeRate * 100).toFixed(1)}%`;
-        document.getElementById('ssFee').textContent = `${fmt(fee)} USDT`;
-      }
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || "Request failed.");
+      return data;
     }
 
-    function switchSide(newSide) {
-      if (side === newSide) return;
-      backToTrade();
-      side = newSide;
+    async function refreshAccount() {
+      const [{ wallet }, { orders }] = await Promise.all([
+        api("/api/wallet"),
+        api("/api/orders")
+      ]);
 
-      document.getElementById('headerTitle').textContent = side === 'BUY' ? 'Buy USDT' : 'Sell USDT';
-      updateCtaLabel();
-      document.getElementById('sideBuyBtn').className = 'side-btn' + (side === 'BUY' ? ' active-buy' : '');
-      document.getElementById('sideSellBtn').className = 'side-btn' + (side === 'SELL' ? ' active-sell' : '');
+      el("wallet-balance").textContent =
+        `${Number(wallet.usdt || 0).toFixed(2)} USDT | ₹${Number(wallet.inr || 0).toLocaleString("en-IN")}`;
 
-      document.getElementById('buyExtras').classList.toggle('hidden', side !== 'BUY');
-      document.getElementById('sellExtras').classList.toggle('hidden', side !== 'SELL');
-      document.getElementById('sheetBuyContent').classList.toggle('hidden', side !== 'BUY');
-      document.getElementById('sheetSellContent').classList.toggle('hidden', side !== 'SELL');
-
-      document.getElementById('advTerms').textContent = side === 'BUY'
-        ? '1. Use your own verified bank account for UPI transfer.\n2. Submit 12-digit UTR after payment.'
-        : 'WELCOME TO FAST-PAYMENT-SERVICE\n1. I HAVE 100% CLEAN AND LEGAL FUNDS *100% GURRANTE*';
-
-      document.getElementById('priceEditor').classList.remove('open');
-      recalc();
-    }
-
-    function setUnitMode(newMode) {
-      if (unitMode === newMode) return;
-      const { inr, baseUsdt } = compute();
-      unitMode = newMode;
-      document.getElementById('tabByInr').classList.toggle('active', unitMode === 'INR');
-      document.getElementById('tabByUsdt').classList.toggle('active', unitMode === 'USDT');
-      document.getElementById('unitLabel').textContent = unitMode;
-      document.getElementById('amountInput').value =
-        unitMode === 'INR'
-          ? (inr > 0 ? Math.round(inr) : '')
-          : (baseUsdt > 0 ? fmt(baseUsdt) : '');
-      recalc();
-    }
-
-    function applyPreset(inrAmt) {
-      if (unitMode !== 'INR') setUnitMode('INR');
-      document.getElementById('amountInput').value = inrAmt;
-      recalc();
-    }
-
-    function clearInput() {
-      document.getElementById('amountInput').value = '';
-      recalc();
-      document.getElementById('amountInput').focus();
-    }
-
-    function fillAll() {
-      if (side === 'BUY') {
-        document.getElementById('amountInput').value =
-          unitMode === 'INR' ? MAX_BUY_INR : fmt(MAX_BUY_INR / buyPrice);
-      } else {
-        const maxRelease = usdtBalance / (1 + feeRate);
-        document.getElementById('amountInput').value =
-          unitMode === 'INR' ? Math.floor(maxRelease * sellPrice) : fmt(maxRelease);
-      }
-      recalc();
-    }
-
-    function addFunds() {
-      usdtBalance += 50.00;
-      inrBalance += 5000.00;
-      recalc();
-      showToast('+50.00 USDT & +₹5,000 added to demo wallet');
-    }
-
-    function togglePriceEditor() {
-      const ed = document.getElementById('priceEditor');
-      ed.classList.toggle('open');
-      if (ed.classList.contains('open')) {
-        document.getElementById('priceInput').value = fmt(activePrice());
-        document.getElementById('priceInput').focus();
-      }
-    }
-
-    function setQuickPrice(p) {
-      document.getElementById('priceInput').value = fmt(p);
-      savePrice();
-    }
-
-    function savePrice() {
-      const p = parseFloat(document.getElementById('priceInput').value);
-      if (isNaN(p) || p <= 0) {
-        showToast('Enter a valid price');
+      const historyBox = el("order-history");
+      if (!orders || orders.length === 0) {
+        historyBox.innerHTML = `<div class="history-item" style="color: var(--muted);">No orders yet.</div>`;
         return;
       }
-      if (side === 'BUY') buyPrice = p;
-      else sellPrice = p;
-      document.getElementById('priceEditor').classList.remove('open');
-      recalc();
-      showToast(`${side === 'BUY' ? 'Buyer' : 'Seller'} price set to ₹${fmt(p)}`);
+
+      historyBox.innerHTML = orders.map((o) => {
+        const dt = o.createdAt ? new Date(o.createdAt).toLocaleString("en-IN") : "";
+        return `
+          <div class="history-item">
+            <div>
+              <strong>${String(o.type || "").toUpperCase()}</strong> · ₹${Number(o.inrAmount).toLocaleString("en-IN")} → ${Number(o.usdtAmount).toFixed(2)} USDT
+              <div style="color: var(--muted); font-size: 11px;">${o.mode || ""} · ${dt}</div>
+            </div>
+            <span class="pill">${o.status || "pending"}</span>
+          </div>
+        `;
+      }).join("");
     }
 
-    function openOrderSheet() {
-      const { inr, totalSellUsdt } = compute();
-      if (side === 'BUY') {
-        if (inr < MIN_BUY_INR || inr > MAX_BUY_INR) {
-          showToast(`Enter between ₹${MIN_BUY_INR} and ₹${MAX_BUY_INR.toLocaleString('en-IN')}`);
-          return;
-        }
-      } else {
-        if (totalSellUsdt <= 0) {
-          showToast('Enter an amount to sell');
-          return;
-        }
-      }
-      recalc();
-      document.getElementById('orderBackdrop').classList.add('open');
-    }
+    // Mode & side toggles
+    el("mode-express").addEventListener("click", () => {
+      state.mode = "express";
+      el("mode-express").classList.add("active-gold");
+      el("mode-standard").classList.remove("active-gold");
+      computeQuote();
+    });
+    el("mode-standard").addEventListener("click", () => {
+      state.mode = "standard";
+      el("mode-standard").classList.add("active-gold");
+      el("mode-express").classList.remove("active-gold");
+      computeQuote();
+    });
+    el("side-buy").addEventListener("click", () => {
+      state.side = "buy";
+      el("side-buy").classList.add("active-green");
+      el("side-sell").classList.remove("active-green");
+      computeQuote();
+    });
+    el("side-sell").addEventListener("click", () => {
+      state.side = "sell";
+      el("side-sell").classList.add("active-green");
+      el("side-buy").classList.remove("active-green");
+      computeQuote();
+    });
 
-    function confirmOrderSheet() {
-      const { inr, baseUsdt, fee, totalSellUsdt } = compute();
-      document.getElementById('orderBackdrop').classList.remove('open');
+    // Presets & input
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-preset]").forEach((b) => b.classList.remove("active-gold"));
+        btn.classList.add("active-gold");
+        el("inr-input").value = btn.dataset.preset;
+        computeQuote();
+      });
+    });
+    el("inr-input").addEventListener("input", computeQuote);
 
-      document.getElementById('tradeView').classList.add('hidden');
-      document.getElementById('modeSwitcher').classList.add('hidden');
-      document.getElementById('sideSwitcher').classList.add('hidden');
-      document.getElementById('mainCtaBtn').classList.add('hidden');
-
-      if (side === 'BUY') {
-        document.getElementById('headerTitle').textContent = 'Pay & Submit UTR';
-        document.getElementById('buyPayView').classList.add('active');
-        document.getElementById('buyPayCard').classList.remove('hidden');
-        document.getElementById('buySuccessCard').classList.remove('show');
-        document.getElementById('buyPayActions').classList.remove('hidden');
-        document.getElementById('submitUtrBtn').disabled = false;
-
-        document.getElementById('bpInr').textContent = `${Math.round(inr)} INR`;
-        document.getElementById('bpUsdt').textContent = `${fmt(baseUsdt)} USDT`;
-        document.getElementById('bpMethod').textContent = selectedPayment;
-        document.getElementById('bpUpiText').textContent = selectedPayDetail;
-        document.getElementById('utrInput').value = '';
-        startTimer('buyTimer');
-      } else {
-        if (totalSellUsdt > usdtBalance) {
-          backToTrade();
-          showToast('Insufficient USDT balance — tap Add');
-          return;
-        }
-        document.getElementById('headerTitle').textContent = 'Escrow Active';
-        document.getElementById('sellEscrowView').classList.add('active');
-        document.getElementById('sellEscrowCard').classList.remove('hidden');
-        document.getElementById('sellSuccessCard').classList.remove('show');
-        document.getElementById('sellEscrowActions').classList.remove('hidden');
-        document.getElementById('releaseEscrowBtn').disabled = false;
-
-        document.getElementById('seInr').textContent = `${Math.round(inr)} INR`;
-        document.getElementById('seTotalSell').textContent = `${fmt(totalSellUsdt)} USDT`;
-        document.getElementById('seRelease').textContent = `${fmt(baseUsdt)} USDT`;
-        document.getElementById('seFee').textContent = `${fmt(fee)} USDT`;
-        document.getElementById('seMethod').textContent = selectedPayment;
-        document.getElementById('simBuyerUtr').textContent = String(Math.floor(400000000000 + Math.random() * 99999999999));
-        startTimer('sellTimer');
-      }
-    }
-
-    function backToTrade() {
-      stopTimer();
-      document.getElementById('headerTitle').textContent = side === 'BUY' ? 'Buy USDT' : 'Sell USDT';
-      document.getElementById('buyPayView').classList.remove('active');
-      document.getElementById('sellEscrowView').classList.remove('active');
-      document.getElementById('buyPayActions').classList.add('hidden');
-      document.getElementById('sellEscrowActions').classList.add('hidden');
-      document.getElementById('tradeView').classList.remove('hidden');
-      document.getElementById('modeSwitcher').classList.remove('hidden');
-      document.getElementById('sideSwitcher').classList.remove('hidden');
-      document.getElementById('mainCtaBtn').classList.remove('hidden');
-      updateCtaLabel();
-      recalc();
-    }
-
-    function handleBack() {
-      if (
-        document.getElementById('buyPayView').classList.contains('active') ||
-        document.getElementById('sellEscrowView').classList.contains('active')
-      ) {
-        backToTrade();
-      } else {
-        showToast('Back to P2P Marketplace');
-      }
-    }
-
-    function submitUtr() {
-      const utr = document.getElementById('utrInput').value.trim();
-      if (!/^\d{12}$/.test(utr)) {
-        showToast('Enter a valid 12-digit numeric UTR');
-        document.getElementById('utrInput').focus();
-        return;
-      }
-      if (usedUtrs.has(utr)) {
-        showToast('Duplicate UTR blocked — already submitted');
-        return;
-      }
-      usedUtrs.add(utr);
-      const { inr, baseUsdt } = compute();
-      stopTimer();
-      usdtBalance += baseUsdt;
-      inrBalance = Math.max(0, inrBalance - inr);
-      updateWalletBar();
-      document.getElementById('buyPayCard').classList.add('hidden');
-      document.getElementById('buySuccessCard').classList.add('show');
-      document.getElementById('bpDoneUtr').textContent = utr;
-      document.getElementById('bpDoneUsdt').textContent = `${fmt(baseUsdt)} USDT`;
-      document.getElementById('submitUtrBtn').disabled = true;
-      showToast(`Instant credit: +${fmt(baseUsdt)} USDT!`);
-    }
-
-    function releaseEscrow() {
-      const { inr, baseUsdt, totalSellUsdt } = compute();
-      stopTimer();
-      usdtBalance = Math.max(0, usdtBalance - totalSellUsdt);
-      inrBalance += inr;
-      updateWalletBar();
-      document.getElementById('sellEscrowCard').classList.add('hidden');
-      document.getElementById('sellSuccessCard').classList.add('show');
-      document.getElementById('seDoneQty').textContent = `${fmt(baseUsdt)} USDT`;
-      document.getElementById('releaseEscrowBtn').disabled = true;
-      showToast(`Released ${fmt(baseUsdt)} USDT · +₹${Math.round(inr)} received`);
-    }
-
-    function openPaymentSheet() {
-      document.getElementById('paymentBackdrop').classList.add('open');
-    }
-
-    function selectPayment(label, detail, el) {
-      selectedPayment = label;
-      selectedPayDetail = detail;
-      document.querySelectorAll('.pay-option').forEach(opt => opt.classList.remove('selected'));
-      el.classList.add('selected');
-      const lbl = document.getElementById('paymentMethodLbl');
-      lbl.textContent = label;
-      lbl.className = 'payment-selected';
-      document.getElementById('paymentBackdrop').classList.remove('open');
-      showToast(`Selected: ${label}`);
-    }
-
-    function startTimer(targetId) {
-      stopTimer();
-      remainingSec = 15 * 60;
-      const render = () => {
-        const m = String(Math.floor(remainingSec / 60)).padStart(2, '0');
-        const s = String(remainingSec % 60).padStart(2, '0');
-        document.getElementById(targetId).textContent = `${m}:${s}`;
-      };
-      render();
-      timerInterval = setInterval(() => {
-        remainingSec--;
-        if (remainingSec <= 0) {
-          remainingSec = 0;
-          stopTimer();
-          showToast('Timer expired');
-        }
-        render();
-      }, 1000);
-    }
-
-    function stopTimer() {
-      if (timerInterval) {
-        clearInterval(timerInterval);
-        timerInterval = null;
-      }
-    }
-
-    function copyText(id) {
-      const text = document.getElementById(id).textContent;
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
+    // Auth actions
+    el("btn-login").addEventListener("click", async () => {
       try {
-        document.execCommand('copy');
-        showToast(`Copied: ${text}`);
+        setMsg("Signing in...");
+        await signInWithEmailAndPassword(auth, el("auth-email").value.trim(), el("auth-password").value);
+        setMsg("Signed in.");
       } catch (e) {
-        showToast('Copy failed');
+        setMsg(e.message);
       }
-      document.body.removeChild(ta);
-    }
+    });
 
-    function handleBackdropClick(e, id) {
-      if (e.target.id === id) {
-        document.getElementById(id).classList.remove('open');
+    el("btn-signup").addEventListener("click", async () => {
+      try {
+        setMsg("Creating account...");
+        await createUserWithEmailAndPassword(auth, el("auth-email").value.trim(), el("auth-password").value);
+        setMsg("Account created.");
+      } catch (e) {
+        setMsg(e.message);
       }
-    }
+    });
 
-    function toggleTheme() {
-      document.body.classList.toggle('dark');
-      document.getElementById('themeToggle').textContent =
-        document.body.classList.contains('dark') ? '☀️' : '🌙';
-    }
+    el("btn-logout").addEventListener("click", async () => {
+      await signOut(auth);
+      setMsg("Logged out.");
+    });
 
-    function showToast(msg) {
-      const t = document.getElementById('toast');
-      t.textContent = msg;
-      t.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
-    }
+    // Submit order
+    el("btn-submit-order").addEventListener("click", async () => {
+      const { inr, usdt, rate } = computeQuote();
+      if (inr < 500 || inr > 50000) {
+        setMsg("Enter an amount between ₹500 and ₹50,000.");
+        return;
+      }
+      try {
+        setMsg("Submitting order...");
+        await api("/api/orders", {
+          method: "POST",
+          body: JSON.stringify({
+            type: state.side,
+            mode: state.mode,
+            inrAmount: inr,
+            usdtAmount: usdt,
+            rate
+          })
+        });
+        await refreshAccount();
+        setMsg("Order saved to history.");
+      } catch (e) {
+        setMsg(e.message);
+      }
+    });
 
-    recalc();
+    el("btn-refresh-history").addEventListener("click", async () => {
+      try {
+        setMsg("Refreshing...");
+        await refreshAccount();
+        setMsg("");
+      } catch (e) {
+        setMsg(e.message);
+      }
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        el("auth-status").textContent = "Logged out";
+        el("auth-form").classList.remove("hidden");
+        el("auth-logged-in").classList.add("hidden");
+        el("wallet-balance").textContent = "0.00 USDT | ₹0";
+        el("order-history").innerHTML = `<div class="history-item" style="color: var(--muted);">Log in to view your orders.</div>`;
+        return;
+      }
+      el("auth-status").textContent = "Connected";
+      el("user-email-label").textContent = user.email || user.uid;
+      el("auth-form").classList.add("hidden");
+      el("auth-logged-in").classList.remove("hidden");
+      try {
+        await refreshAccount();
+      } catch (e) {
+        setMsg(e.message);
+      }
+    });
+
+    computeQuote();
   </script>
 </body>
 </html>
